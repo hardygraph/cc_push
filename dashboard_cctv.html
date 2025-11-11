@@ -1,0 +1,1334 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dashboard CCTV Monitoring - Sistem Peringatan Dini Banjir</title>
+
+    <!-- Leaflet CSS -->
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+      crossorigin=""
+    />
+    <!-- Leaflet JavaScript -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <!-- Bootstrap Icons -->
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css"
+      rel="stylesheet"
+    />
+
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        background: linear-gradient(135deg, #0891b2 0%, #0e7490 100%);
+        overflow-x: hidden;
+      }
+
+      /* Header */
+      .header {
+        background: linear-gradient(135deg, #0369a1 0%, #0c4a6e 100%);
+        color: white;
+        padding: 15px 20px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        position: relative;
+        z-index: 1000;
+      }
+
+      .header h1 {
+        font-size: 32px;
+        margin-bottom: 8px;
+        display: flex;
+        align-items: center;
+        gap: 15px;
+      }
+
+      .header .subtitle {
+        font-size: 18px;
+        opacity: 0.9;
+      }
+
+      .status-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: rgba(255, 255, 255, 0.1);
+        padding: 12px 20px;
+        border-radius: 8px;
+        margin-top: 15px;
+        font-size: 16px;
+      }
+
+      .status-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      /* Main Container - Optimized for Ultra-Wide 4816x1548 */
+      .main-container {
+        display: grid;
+        grid-template-columns: 400px 1fr 500px;
+        gap: 25px;
+        padding: 25px;
+        height: calc(100vh - 160px);
+        max-width: 4816px;
+        margin: 0 auto;
+      }
+
+      /* Left Panel - CCTV Categories */
+      .left-panel {
+        background: white;
+        border-radius: 16px;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+        overflow-y: auto;
+        padding: 25px;
+      }
+
+      .category-section {
+        margin-bottom: 30px;
+      }
+
+      .category-header {
+        font-size: 20px;
+        font-weight: bold;
+        color: #1e3c72;
+        margin-bottom: 15px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        cursor: pointer;
+        padding: 12px;
+        border-radius: 10px;
+        transition: all 0.3s ease;
+      }
+
+      .category-header:hover {
+        background: #f8f9fa;
+        transform: translateX(5px);
+      }
+
+      .category-header.active {
+        background: linear-gradient(135deg, #0369a1, #0c4a6e);
+        color: white;
+      }
+
+      .cctv-list {
+        display: none;
+        padding-left: 15px;
+      }
+
+      .cctv-list.active {
+        display: block;
+        animation: slideDown 0.3s ease;
+      }
+
+      @keyframes slideDown {
+        from {
+          opacity: 0;
+          max-height: 0;
+        }
+        to {
+          opacity: 1;
+          max-height: 500px;
+        }
+      }
+
+      .cctv-item {
+        background: #f8f9fa;
+        padding: 15px;
+        border-radius: 10px;
+        margin-bottom: 10px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        border-left: 4px solid #dee2e6;
+      }
+
+      .cctv-item:hover {
+        background: #e9ecef;
+        transform: translateX(8px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      }
+
+      .cctv-item.selected {
+        background: linear-gradient(135deg, #e0f2fe, #b3e5fc);
+        border-left-color: #0891b2;
+      }
+
+      .cctv-item.online {
+        border-left-color: #4caf50;
+      }
+
+      .cctv-item.offline {
+        border-left-color: #f44336;
+      }
+
+      .cctv-name {
+        font-weight: bold;
+        font-size: 16px;
+        margin-bottom: 5px;
+        color: #1e3c72;
+      }
+
+      .cctv-location {
+        font-size: 14px;
+        color: #666;
+        margin-bottom: 8px;
+      }
+
+      .cctv-status {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 14px;
+      }
+
+      .status-indicator {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        animation: pulse 2s infinite;
+      }
+
+      .status-indicator.online {
+        background: #4caf50;
+      }
+
+      .status-indicator.offline {
+        background: #f44336;
+        animation: none;
+      }
+
+      @keyframes pulse {
+        0% {
+          box-shadow: 0 0 0 0 rgba(76, 175, 80, 0.7);
+        }
+        70% {
+          box-shadow: 0 0 0 10px rgba(76, 175, 80, 0);
+        }
+        100% {
+          box-shadow: 0 0 0 0 rgba(76, 175, 80, 0);
+        }
+      }
+
+      /* Center Panel - Map & Grid View */
+      .center-panel {
+        background: white;
+        border-radius: 16px;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .center-header {
+        display: flex;
+        align-items: center;
+        background: #f8f9fa;
+        border-bottom: 2px solid #dee2e6;
+        padding: 0 15px;
+        flex-shrink: 0;
+        min-height: 60px;
+      }
+
+      .view-tab {
+        flex: 1;
+        padding: 16px 20px;
+        background: transparent;
+        border: none;
+        cursor: pointer;
+        font-weight: bold;
+        color: #666;
+        transition: all 0.3s;
+        font-size: 16px;
+        margin: 0;
+      }
+
+      .view-tab.active {
+        background: white;
+        color: #0891b2;
+        border-bottom: 3px solid #0891b2;
+      }
+
+      .view-content {
+        flex: 1;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .map-container {
+        width: 100%;
+        height: 100%;
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+      }
+
+      .grid-container {
+        display: none;
+        padding: 20px;
+        height: 100%;
+        overflow-y: auto;
+      }
+
+      .grid-container.active {
+        display: block;
+      }
+
+      .video-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 20px;
+        margin-bottom: 20px;
+      }
+
+      .video-card {
+        background: #f8f9fa;
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        transition: all 0.3s ease;
+        cursor: pointer;
+      }
+
+      .video-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
+      }
+
+      .video-placeholder {
+        width: 100%;
+        height: 180px;
+        background: linear-gradient(45deg, #333, #555);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-size: 48px;
+        position: relative;
+      }
+
+      .video-status-overlay {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        padding: 4px 8px;
+        border-radius: 4px;
+        font-size: 12px;
+        font-weight: bold;
+      }
+
+      .video-status-overlay.online {
+        background: rgba(76, 175, 80, 0.9);
+        color: white;
+      }
+
+      .video-status-overlay.offline {
+        background: rgba(244, 67, 54, 0.9);
+        color: white;
+      }
+
+      .video-info {
+        padding: 15px;
+      }
+
+      .video-title {
+        font-weight: bold;
+        font-size: 16px;
+        margin-bottom: 5px;
+        color: #1e3c72;
+      }
+
+      .video-location {
+        font-size: 14px;
+        color: #666;
+        margin-bottom: 10px;
+      }
+
+      .video-actions {
+        display: flex;
+        gap: 10px;
+      }
+
+      .btn {
+        padding: 8px 16px;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 14px;
+        transition: all 0.3s ease;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+
+      .btn-primary {
+        background: #0891b2;
+        color: white;
+      }
+
+      .btn-primary:hover {
+        background: #0e7490;
+        transform: translateY(-2px);
+      }
+
+      .btn-secondary {
+        background: #6c757d;
+        color: white;
+      }
+
+      .btn-secondary:hover {
+        background: #545b62;
+        transform: translateY(-2px);
+      }
+
+      .btn-sm {
+        padding: 6px 12px;
+        font-size: 14px;
+        border-radius: 6px;
+      }
+
+      /* Enhanced Fullscreen Button */
+      .video-controls .btn-secondary {
+        background: #0891b2;
+        padding: 10px 20px;
+        font-size: 16px;
+        border-radius: 8px;
+        box-shadow: 0 2px 8px rgba(8, 145, 178, 0.3);
+      }
+
+      .video-controls .btn-secondary:hover {
+        background: #0e7490;
+        box-shadow: 0 4px 12px rgba(8, 145, 178, 0.4);
+        transform: translateY(-2px);
+      }
+
+      /* Right Panel - Individual Video */
+      .right-panel {
+        background: white;
+        border-radius: 16px;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .individual-header {
+        background: linear-gradient(135deg, #0369a1, #0c4a6e);
+        color: white;
+        padding: 20px;
+      }
+
+      .individual-title {
+        font-size: 20px;
+        font-weight: bold;
+        margin-bottom: 5px;
+      }
+
+      .individual-subtitle {
+        font-size: 16px;
+        opacity: 0.9;
+      }
+
+      .individual-video {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .main-video-container {
+        flex: 1;
+        background: #000;
+        position: relative;
+        min-height: 400px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .main-video-placeholder {
+        color: white;
+        font-size: 64px;
+      }
+
+      .video-controls {
+        background: #f8f9fa;
+        padding: 10px;
+        border-top: 1px solid #dee2e6;
+      }
+
+      .control-row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 0;
+      }
+
+      .control-group {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+
+      /* CCTV Categories Icons */
+      .category-banjir { color: #0891b2; }
+      .category-embung { color: #059669; }
+      .category-retensi { color: #d97706; }
+      .category-bendungan { color: #7c3aed; }
+      .category-pompa { color: #dc2626; }
+
+      /* Legend */
+      .map-legend {
+        position: absolute;
+        bottom: 20px;
+        right: 20px;
+        background: white;
+        padding: 15px;
+        border-radius: 10px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        z-index: 1000;
+        max-width: 200px;
+      }
+
+      .legend-title {
+        font-weight: bold;
+        margin-bottom: 10px;
+        color: #1e3c72;
+      }
+
+      .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 8px;
+        font-size: 14px;
+      }
+
+      .legend-icon {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-size: 12px;
+      }
+
+      /* Responsive Design */
+      @media (min-width: 4000px) {
+        .main-container {
+          grid-template-columns: 500px 1fr 600px;
+          gap: 35px;
+          padding: 35px;
+        }
+        
+        .header h1 {
+          font-size: 42px;
+        }
+        
+        .header .subtitle {
+          font-size: 24px;
+        }
+        
+        .category-header {
+          font-size: 24px;
+        }
+        
+        .video-grid {
+          grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+        }
+      }
+
+      @media (max-width: 1200px) {
+        .main-container {
+          grid-template-columns: 1fr;
+          height: auto;
+          padding: 15px;
+          gap: 15px;
+        }
+        
+        .left-panel, .center-panel, .right-panel {
+          min-height: 400px;
+          padding: 15px;
+        }
+        
+        .header h1 {
+          font-size: 24px;
+        }
+        
+        .header .subtitle {
+          font-size: 14px;
+        }
+      }
+
+      /* Navigation Menu */
+      .nav-menu {
+        position: absolute;
+        top: 15px;
+        right: 20px;
+        z-index: 1001;
+      }
+
+      .nav-toggle {
+        background: rgba(255, 255, 255, 0.2);
+        border: 2px solid rgba(255, 255, 255, 0.3);
+        color: white;
+        padding: 8px 12px;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        transition: all 0.3s ease;
+        backdrop-filter: blur(10px);
+      }
+
+      .nav-toggle:hover {
+        background: rgba(255, 255, 255, 0.3);
+        border-color: rgba(255, 255, 255, 0.5);
+        transform: translateY(-1px);
+      }
+
+      .nav-dropdown {
+        position: absolute;
+        top: 100%;
+        right: 0;
+        margin-top: 8px;
+        background: white;
+        border-radius: 12px;
+        box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+        min-width: 220px;
+        opacity: 0;
+        visibility: hidden;
+        transform: translateY(-10px);
+        transition: all 0.3s ease;
+        overflow: hidden;
+      }
+
+      .nav-dropdown.active {
+        opacity: 1;
+        visibility: visible;
+        transform: translateY(0);
+      }
+
+      .nav-item {
+        display: block;
+        padding: 12px 18px;
+        color: #333;
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 500;
+        border-bottom: 1px solid #f0f0f0;
+        transition: all 0.2s ease;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .nav-item:last-child {
+        border-bottom: none;
+      }
+
+      .nav-item:hover {
+        background: linear-gradient(135deg, #0891b2 0%, #0e7490 100%);
+        color: white;
+      }
+
+      .nav-item.current {
+        background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+        color: white;
+        font-weight: 600;
+      }
+
+      .nav-item-icon {
+        font-size: 16px;
+        width: 20px;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Header -->
+    <div class="header">
+      <!-- Navigation Menu -->
+      <div class="nav-menu">
+        <button class="nav-toggle" id="navToggle">
+          <span>📱</span>
+          Dashboard
+          <span id="navArrow">▼</span>
+        </button>
+        <div class="nav-dropdown" id="navDropdown">
+          <a href="early_warning_system.html" class="nav-item">
+            <span class="nav-item-icon">🚨</span>
+            Early Warning System
+          </a>
+          <a href="dashboard_alokasi_air.html" class="nav-item">
+            <span class="nav-item-icon">💧</span>
+            Dashboard Alokasi Air
+          </a>
+          <a href="dashboard_cctv.html" class="nav-item current">
+            <span class="nav-item-icon">📹</span>
+            Dashboard CCTV
+          </a>
+        </div>
+      </div>
+
+      <h1>
+        <i class="bi bi-camera-video"></i>
+        Dashboard CCTV Monitoring
+      </h1>
+      <div class="subtitle">
+        Sistem Monitoring Video Infrastruktur Air - DAS Sanggai
+      </div>
+      <div class="status-bar">
+        <div class="status-item">
+          <i class="bi bi-camera-video-fill"></i>
+          <span id="total-cctv">25 CCTV Total</span>
+        </div>
+        <div class="status-item">
+          <i class="bi bi-check-circle-fill" style="color: #4caf50"></i>
+          <span id="online-cctv">18 Online</span>
+        </div>
+        <div class="status-item">
+          <i class="bi bi-x-circle-fill" style="color: #f44336"></i>
+          <span id="offline-cctv">7 Offline</span>
+        </div>
+        <div class="status-item">
+          <i class="bi bi-clock"></i>
+          <span id="current-time">--:--:--</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="main-container">
+      <!-- Left Panel - CCTV Categories -->
+      <div class="left-panel">
+        
+        <!-- CCTV Banjir -->
+        <div class="category-section">
+          <div class="category-header category-banjir" onclick="toggleCategory('banjir')">
+            <i class="bi bi-water"></i>
+            <span>CCTV Banjir</span>
+            <i class="bi bi-chevron-down" id="banjir-chevron"></i>
+          </div>
+          <div class="cctv-list" id="banjir-list">
+            <div class="cctv-item online" onclick="selectCCTV('banjir-001', 'CCTV Sungai Sanggai 1', 'Jembatan Utama', 'banjir')">
+              <div class="cctv-name">CCTV Sungai Sanggai 1</div>
+              <div class="cctv-location">Jembatan Utama</div>
+              <div class="cctv-status">
+                <div class="status-indicator online"></div>
+                <span>Online</span>
+              </div>
+            </div>
+            <div class="cctv-item online" onclick="selectCCTV('banjir-002', 'CCTV Sungai Sanggai 2', 'Pos Pemantau Hilir', 'banjir')">
+              <div class="cctv-name">CCTV Sungai Sanggai 2</div>
+              <div class="cctv-location">Pos Pemantau Hilir</div>
+              <div class="cctv-status">
+                <div class="status-indicator online"></div>
+                <span>Online</span>
+              </div>
+            </div>
+            <div class="cctv-item offline" onclick="selectCCTV('banjir-003', 'CCTV Aliran Tributari', 'Desa Baruangin', 'banjir')">
+              <div class="cctv-name">CCTV Aliran Tributari</div>
+              <div class="cctv-location">Desa Baruangin</div>
+              <div class="cctv-status">
+                <div class="status-indicator offline"></div>
+                <span>Offline</span>
+              </div>
+            </div>
+            <div class="cctv-item online" onclick="selectCCTV('banjir-004', 'CCTV Monitoring Hulu', 'Kawasan Hutan', 'banjir')">
+              <div class="cctv-name">CCTV Monitoring Hulu</div>
+              <div class="cctv-location">Kawasan Hutan</div>
+              <div class="cctv-status">
+                <div class="status-indicator online"></div>
+                <span>Online</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CCTV Embung -->
+        <div class="category-section">
+          <div class="category-header category-embung" onclick="toggleCategory('embung')">
+            <i class="bi bi-droplet"></i>
+            <span>CCTV Embung</span>
+            <i class="bi bi-chevron-down" id="embung-chevron"></i>
+          </div>
+          <div class="cctv-list" id="embung-list">
+            <div class="cctv-item online" onclick="selectCCTV('embung-001', 'CCTV Embung Utama', 'Embung Sanggai', 'embung')">
+              <div class="cctv-name">CCTV Embung Utama</div>
+              <div class="cctv-location">Embung Sanggai</div>
+              <div class="cctv-status">
+                <div class="status-indicator online"></div>
+                <span>Online</span>
+              </div>
+            </div>
+            <div class="cctv-item online" onclick="selectCCTV('embung-002', 'CCTV Embung Cadangan', 'Embung Sekunder', 'embung')">
+              <div class="cctv-name">CCTV Embung Cadangan</div>
+              <div class="cctv-location">Embung Sekunder</div>
+              <div class="cctv-status">
+                <div class="status-indicator online"></div>
+                <span>Online</span>
+              </div>
+            </div>
+            <div class="cctv-item offline" onclick="selectCCTV('embung-003', 'CCTV Intake Embung', 'Pintu Air Masuk', 'embung')">
+              <div class="cctv-name">CCTV Intake Embung</div>
+              <div class="cctv-location">Pintu Air Masuk</div>
+              <div class="cctv-status">
+                <div class="status-indicator offline"></div>
+                <span>Offline</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CCTV Kolam Retensi -->
+        <div class="category-section">
+          <div class="category-header category-retensi" onclick="toggleCategory('retensi')">
+            <i class="bi bi-grid-3x3"></i>
+            <span>CCTV Kolam Retensi</span>
+            <i class="bi bi-chevron-down" id="retensi-chevron"></i>
+          </div>
+          <div class="cctv-list" id="retensi-list">
+            <div class="cctv-item online" onclick="selectCCTV('retensi-001', 'CCTV Retensi A', 'Kolam Retensi Utara', 'retensi')">
+              <div class="cctv-name">CCTV Retensi A</div>
+              <div class="cctv-location">Kolam Retensi Utara</div>
+              <div class="cctv-status">
+                <div class="status-indicator online"></div>
+                <span>Online</span>
+              </div>
+            </div>
+            <div class="cctv-item online" onclick="selectCCTV('retensi-002', 'CCTV Retensi B', 'Kolam Retensi Selatan', 'retensi')">
+              <div class="cctv-name">CCTV Retensi B</div>
+              <div class="cctv-location">Kolam Retensi Selatan</div>
+              <div class="cctv-status">
+                <div class="status-indicator online"></div>
+                <span>Online</span>
+              </div>
+            </div>
+            <div class="cctv-item offline" onclick="selectCCTV('retensi-003', 'CCTV Overflow', 'Saluran Pelimpah', 'retensi')">
+              <div class="cctv-name">CCTV Overflow</div>
+              <div class="cctv-location">Saluran Pelimpah</div>
+              <div class="cctv-status">
+                <div class="status-indicator offline"></div>
+                <span>Offline</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CCTV Bendungan -->
+        <div class="category-section">
+          <div class="category-header category-bendungan" onclick="toggleCategory('bendungan')">
+            <i class="bi bi-dam"></i>
+            <span>CCTV Bendungan</span>
+            <i class="bi bi-chevron-down" id="bendungan-chevron"></i>
+          </div>
+          <div class="cctv-list" id="bendungan-list">
+            <div class="cctv-item online" onclick="selectCCTV('bendungan-001', 'CCTV Tubuh Bendungan', 'Bendungan Utama', 'bendungan')">
+              <div class="cctv-name">CCTV Tubuh Bendungan</div>
+              <div class="cctv-location">Bendungan Utama</div>
+              <div class="cctv-status">
+                <div class="status-indicator online"></div>
+                <span>Online</span>
+              </div>
+            </div>
+            <div class="cctv-item online" onclick="selectCCTV('bendungan-002', 'CCTV Spillway', 'Saluran Pelimpah Utama', 'bendungan')">
+              <div class="cctv-name">CCTV Spillway</div>
+              <div class="cctv-location">Saluran Pelimpah Utama</div>
+              <div class="cctv-status">
+                <div class="status-indicator online"></div>
+                <span>Online</span>
+              </div>
+            </div>
+            <div class="cctv-item offline" onclick="selectCCTV('bendungan-003', 'CCTV Intake Tower', 'Menara Pengambilan', 'bendungan')">
+              <div class="cctv-name">CCTV Intake Tower</div>
+              <div class="cctv-location">Menara Pengambilan</div>
+              <div class="cctv-status">
+                <div class="status-indicator offline"></div>
+                <span>Offline</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CCTV Rumah Pompa -->
+        <div class="category-section">
+          <div class="category-header category-pompa" onclick="toggleCategory('pompa')">
+            <i class="bi bi-gear"></i>
+            <span>CCTV Rumah Pompa</span>
+            <i class="bi bi-chevron-down" id="pompa-chevron"></i>
+          </div>
+          <div class="cctv-list" id="pompa-list">
+            <div class="cctv-item online" onclick="selectCCTV('pompa-001', 'CCTV Pompa 1', 'Stasiun Pompa Utama', 'pompa')">
+              <div class="cctv-name">CCTV Pompa 1</div>
+              <div class="cctv-location">Stasiun Pompa Utama</div>
+              <div class="cctv-status">
+                <div class="status-indicator online"></div>
+                <span>Online</span>
+              </div>
+            </div>
+            <div class="cctv-item online" onclick="selectCCTV('pompa-002', 'CCTV Pompa 2', 'Stasiun Pompa Cadangan', 'pompa')">
+              <div class="cctv-name">CCTV Pompa 2</div>
+              <div class="cctv-location">Stasiun Pompa Cadangan</div>
+              <div class="cctv-status">
+                <div class="status-indicator online"></div>
+                <span>Online</span>
+              </div>
+            </div>
+            <div class="cctv-item offline" onclick="selectCCTV('pompa-003', 'CCTV Panel Kontrol', 'Ruang Kontrol Pompa', 'pompa')">
+              <div class="cctv-name">CCTV Panel Kontrol</div>
+              <div class="cctv-location">Ruang Kontrol Pompa</div>
+              <div class="cctv-status">
+                <div class="status-indicator offline"></div>
+                <span>Offline</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Center Panel - Map & Grid View -->
+      <div class="center-panel">
+        <div class="center-header">
+          <button class="view-tab active" onclick="switchView('map')">
+            <i class="bi bi-map"></i> Peta Sebaran
+          </button>
+          <button class="view-tab" onclick="switchView('grid')">
+            <i class="bi bi-grid-3x3"></i> Grid Video
+          </button>
+          <button class="btn btn-sm btn-primary" onclick="resetToDASExtent()" 
+                  style="margin-left: auto; padding: 8px 12px; font-size: 14px;" 
+                  title="Reset ke Area DAS">
+            <i class="bi bi-house"></i> Reset DAS
+          </button>
+        </div>
+        
+        <div class="view-content">
+          <!-- Map View -->
+          <div id="map-view" class="view-content active" style="display: flex; flex-direction: column; height: 100%;">
+            <div id="map" class="map-container" style="flex: 1;"></div>
+            <div class="map-legend">
+              <div class="legend-title">Kategori CCTV</div>
+              <div class="legend-item">
+                <div class="legend-icon category-banjir" style="background: #0891b2;">
+                  <i class="bi bi-water"></i>
+                </div>
+                <span>CCTV Banjir</span>
+              </div>
+              <div class="legend-item">
+                <div class="legend-icon category-embung" style="background: #059669;">
+                  <i class="bi bi-droplet"></i>
+                </div>
+                <span>CCTV Embung</span>
+              </div>
+              <div class="legend-item">
+                <div class="legend-icon category-retensi" style="background: #d97706;">
+                  <i class="bi bi-grid-3x3"></i>
+                </div>
+                <span>CCTV Kolam Retensi</span>
+              </div>
+              <div class="legend-item">
+                <div class="legend-icon category-bendungan" style="background: #7c3aed;">
+                  <i class="bi bi-dam"></i>
+                </div>
+                <span>CCTV Bendungan</span>
+              </div>
+              <div class="legend-item">
+                <div class="legend-icon category-pompa" style="background: #dc2626;">
+                  <i class="bi bi-gear"></i>
+                </div>
+                <span>CCTV Rumah Pompa</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Grid View -->
+          <div id="grid-view" class="grid-container">
+            <div class="video-grid" id="video-grid">
+              <!-- Video cards will be generated by JavaScript -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Panel - Individual Video -->
+      <div class="right-panel">
+        <div class="individual-header">
+          <div class="individual-title" id="selected-title">Pilih CCTV</div>
+          <div class="individual-subtitle" id="selected-location">Silakan pilih CCTV dari daftar</div>
+        </div>
+        
+        <div class="individual-video">
+          <div class="main-video-container">
+            <div class="main-video-placeholder">
+              <i class="bi bi-camera-video" id="main-video-icon"></i>
+            </div>
+          </div>
+          
+          <div class="video-controls">
+            <div class="control-row">
+              <div class="control-group">
+                <button class="btn btn-secondary">
+                  <i class="bi bi-fullscreen"></i> Fullscreen
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <script>
+      // CCTV Data - Koordinat dalam area DAS Sanggai
+      const cctvData = {
+        banjir: [
+          { id: 'banjir-001', name: 'CCTV Sungai Sanggai 1', location: 'Jembatan Utama', status: 'online', lat: -1.025, lng: 116.685 },
+          { id: 'banjir-002', name: 'CCTV Sungai Sanggai 2', location: 'Pos Pemantau Hilir', status: 'online', lat: -1.032, lng: 116.695 },
+          { id: 'banjir-003', name: 'CCTV Aliran Tributari', location: 'Desa Baruangin', status: 'offline', lat: -1.045, lng: 116.678 },
+          { id: 'banjir-004', name: 'CCTV Monitoring Hulu', location: 'Kawasan Hutan', status: 'online', lat: -1.038, lng: 116.675 }
+        ],
+        embung: [
+          { id: 'embung-001', name: 'CCTV Embung Utama', location: 'Embung Sanggai', status: 'online', lat: -1.028, lng: 116.692 },
+          { id: 'embung-002', name: 'CCTV Embung Cadangan', location: 'Embung Sekunder', status: 'online', lat: -1.035, lng: 116.688 },
+          { id: 'embung-003', name: 'CCTV Intake Embung', location: 'Pintu Air Masuk', status: 'offline', lat: -1.040, lng: 116.682 }
+        ],
+        retensi: [
+          { id: 'retensi-001', name: 'CCTV Retensi A', location: 'Kolam Retensi Utara', status: 'online', lat: -1.030, lng: 116.680 },
+          { id: 'retensi-002', name: 'CCTV Retensi B', location: 'Kolam Retensi Selatan', status: 'online', lat: -1.050, lng: 116.720 },
+          { id: 'retensi-003', name: 'CCTV Overflow', location: 'Saluran Pelimpah', status: 'offline', lat: -1.042, lng: 116.698 }
+        ],
+        bendungan: [
+          { id: 'bendungan-001', name: 'CCTV Tubuh Bendungan', location: 'Bendungan Utama', status: 'online', lat: -1.036, lng: 116.674 },
+          { id: 'bendungan-002', name: 'CCTV Spillway', location: 'Saluran Pelimpah Utama', status: 'online', lat: -1.034, lng: 116.672 },
+          { id: 'bendungan-003', name: 'CCTV Intake Tower', location: 'Menara Pengambilan', status: 'offline', lat: -1.037, lng: 116.676 }
+        ],
+        pompa: [
+          { id: 'pompa-001', name: 'CCTV Pompa 1', location: 'Stasiun Pompa Utama', status: 'online', lat: -1.055, lng: 116.725 },
+          { id: 'pompa-002', name: 'CCTV Pompa 2', location: 'Stasiun Pompa Cadangan', status: 'online', lat: -1.048, lng: 116.715 },
+          { id: 'pompa-003', name: 'CCTV Panel Kontrol', location: 'Ruang Kontrol Pompa', status: 'offline', lat: -1.052, lng: 116.710 }
+        ]
+      };
+
+      // Map initialization
+      let map;
+      let markers = {};
+      let selectedCCTV = null;
+      let dasLayer = null;
+      let dasBounds = null;
+
+      // Initialize map
+      function initMap() {
+        map = L.map('map').setView([-1.040, 116.690], 13);
+        
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        // Load and add DAS layer
+        loadDASLayer();
+        
+        // Add CCTV markers
+        addCCTVMarkers();
+      }
+
+      // Load DAS GeoJSON layer
+      function loadDASLayer() {
+        fetch('data/map/das_sanggai.geojson')
+          .then(response => response.json())
+          .then(data => {
+            dasLayer = L.geoJSON(data, {
+              style: function(feature) {
+                return {
+                  fillColor: feature.properties.color || '#c9aa55',
+                  weight: 3,
+                  opacity: 0.8,
+                  color: '#8b7355',
+                  fillOpacity: 0.3
+                };
+              },
+              onEachFeature: function(feature, layer) {
+                if (feature.properties) {
+                  layer.bindPopup(`
+                    <div style="text-align: center; padding: 10px;">
+                      <h5 style="margin: 0 0 10px 0; color: #1e3c72;">
+                        <i class="bi bi-geo-alt-fill" style="color: #0891b2;"></i> 
+                        ${feature.properties.GM_LAYER || 'DAS Sanggai'}
+                      </h5>
+                      <div style="background: #f8f9fa; padding: 8px; border-radius: 6px; margin-bottom: 8px;">
+                        <div><strong>No SubDAS:</strong> ${feature.properties.NO_SUB_DAS || '-'}</div>
+                        <div><strong>Tipe:</strong> ${feature.properties.GM_TYPE || 'Area DAS'}</div>
+                      </div>
+                      <div style="display: flex; align-items: center; justify-content: center; gap: 8px;">
+                        <div style="width: 20px; height: 20px; background: ${feature.properties.color}; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.2);"></div>
+                        <span style="font-size: 14px; color: #666;">Warna DAS</span>
+                      </div>
+                    </div>
+                  `);
+                }
+              }
+            }).addTo(map);
+
+            // Calculate and store bounds
+            dasBounds = dasLayer.getBounds();
+            
+            // Fit map to DAS bounds
+            map.fitBounds(dasBounds, {
+              padding: [30, 30],
+              maxZoom: 13
+            });
+          })
+          .catch(error => {
+            console.warn('Could not load DAS GeoJSON:', error);
+            // Fallback to default view if GeoJSON fails to load
+          });
+      }
+
+      // Reset map to DAS extent
+      function resetToDASExtent() {
+        if (dasBounds) {
+          map.fitBounds(dasBounds, {
+            padding: [30, 30],
+            maxZoom: 13
+          });
+        }
+      }
+
+      // Add CCTV markers to map
+      function addCCTVMarkers() {
+        const colors = {
+          banjir: '#0891b2',
+          embung: '#059669',
+          retensi: '#d97706',
+          bendungan: '#7c3aed',
+          pompa: '#dc2626'
+        };
+
+        Object.keys(cctvData).forEach(category => {
+          cctvData[category].forEach(cctv => {
+            const color = colors[category];
+            const iconHtml = `
+              <div style="
+                background: ${color};
+                width: 30px;
+                height: 30px;
+                border-radius: 50%;
+                border: 3px solid white;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                color: white;
+                font-size: 14px;
+                box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+                ${cctv.status === 'offline' ? 'opacity: 0.6;' : ''}
+              ">
+                <i class="bi bi-camera-video-fill"></i>
+              </div>
+            `;
+
+            const marker = L.divIcon({
+              html: iconHtml,
+              className: 'custom-marker',
+              iconSize: [30, 30],
+              iconAnchor: [15, 15]
+            });
+
+            const mapMarker = L.marker([cctv.lat, cctv.lng], { icon: marker })
+              .addTo(map)
+              .bindPopup(`
+                <div style="text-align: center; padding: 10px;">
+                  <h5>${cctv.name}</h5>
+                  <p>${cctv.location}</p>
+                  <p>Status: <span style="color: ${cctv.status === 'online' ? '#4caf50' : '#f44336'}">${cctv.status}</span></p>
+                  <button onclick="selectCCTV('${cctv.id}', '${cctv.name}', '${cctv.location}', '${category}')" 
+                          class="btn btn-primary btn-sm">Lihat Video</button>
+                </div>
+              `);
+
+            markers[cctv.id] = mapMarker;
+          });
+        });
+      }
+
+      // Toggle category
+      function toggleCategory(category) {
+        const list = document.getElementById(`${category}-list`);
+        const chevron = document.getElementById(`${category}-chevron`);
+        const header = document.querySelector(`.category-${category}`);
+        
+        list.classList.toggle('active');
+        header.classList.toggle('active');
+        
+        if (list.classList.contains('active')) {
+          chevron.style.transform = 'rotate(180deg)';
+        } else {
+          chevron.style.transform = 'rotate(0deg)';
+        }
+      }
+
+      // Switch view between map and grid
+      function switchView(view) {
+        const mapView = document.getElementById('map-view');
+        const gridView = document.getElementById('grid-view');
+        const tabs = document.querySelectorAll('.view-tab');
+        
+        tabs.forEach(tab => tab.classList.remove('active'));
+        
+        if (view === 'map') {
+          mapView.style.display = 'flex';
+          mapView.style.flexDirection = 'column';
+          mapView.style.height = '100%';
+          gridView.classList.remove('active');
+          tabs[0].classList.add('active');
+          
+          // Refresh map size and fit to DAS bounds
+          setTimeout(() => {
+            if (map) {
+              map.invalidateSize();
+              if (dasBounds) {
+                map.fitBounds(dasBounds, {
+                  padding: [30, 30],
+                  maxZoom: 13
+                });
+              }
+            }
+          }, 150);
+        } else {
+          mapView.style.display = 'none';
+          gridView.classList.add('active');
+          tabs[1].classList.add('active');
+          
+          // Generate grid if not exists
+          generateVideoGrid();
+        }
+      }
+
+      // Generate video grid
+      function generateVideoGrid() {
+        const gridContainer = document.getElementById('video-grid');
+        gridContainer.innerHTML = '';
+
+        Object.keys(cctvData).forEach(category => {
+          cctvData[category].forEach(cctv => {
+            const card = document.createElement('div');
+            card.className = 'video-card';
+            card.onclick = () => selectCCTV(cctv.id, cctv.name, cctv.location, category);
+            
+            card.innerHTML = `
+              <div class="video-placeholder">
+                <i class="bi bi-camera-video-fill"></i>
+                <div class="video-status-overlay ${cctv.status}">
+                  ${cctv.status.toUpperCase()}
+                </div>
+              </div>
+              <div class="video-info">
+                <div class="video-title">${cctv.name}</div>
+                <div class="video-location">${cctv.location}</div>
+                <div class="video-actions">
+                  <button class="btn btn-primary">
+                    <i class="bi bi-play-fill"></i> Play
+                  </button>
+                  <button class="btn btn-secondary">
+                    <i class="bi bi-fullscreen"></i>
+                  </button>
+                </div>
+              </div>
+            `;
+            
+            gridContainer.appendChild(card);
+          });
+        });
+      }
+
+      // Select CCTV
+      function selectCCTV(id, name, location, category) {
+        // Update selected CCTV info
+        document.getElementById('selected-title').textContent = name;
+        document.getElementById('selected-location').textContent = location;
+        
+        // Update main video placeholder
+        const videoIcon = document.getElementById('main-video-icon');
+        const colors = {
+          banjir: '#0891b2',
+          embung: '#059669',
+          retensi: '#d97706',
+          bendungan: '#7c3aed',
+          pompa: '#dc2626'
+        };
+        
+        videoIcon.style.color = colors[category];
+        
+        // Remove previous selections
+        document.querySelectorAll('.cctv-item').forEach(item => {
+          item.classList.remove('selected');
+        });
+        
+        // Add selection to current item
+        const selectedItem = document.querySelector(`[onclick*="${id}"]`);
+        if (selectedItem) {
+          selectedItem.classList.add('selected');
+        }
+
+        // Store selected CCTV
+        selectedCCTV = { id, name, location, category };
+        
+        // Simulate loading video feed
+        console.log(`Loading video feed for ${name} at ${location}`);
+      }
+
+      // Update time
+      function updateTime() {
+        const now = new Date();
+        const timeString = now.toLocaleTimeString('id-ID');
+        document.getElementById('current-time').textContent = timeString;
+      }
+
+      // Initialize dashboard
+      document.addEventListener('DOMContentLoaded', function() {
+        initMap();
+        generateVideoGrid();
+        updateTime();
+        setInterval(updateTime, 1000);
+        
+        // Open first category by default
+        toggleCategory('banjir');
+
+        // Navigation Menu Control
+        const navToggle = document.getElementById('navToggle');
+        const navDropdown = document.getElementById('navDropdown');
+        const navArrow = document.getElementById('navArrow');
+
+        navToggle.addEventListener('click', function(e) {
+          e.preventDefault();
+          navDropdown.classList.toggle('active');
+          navArrow.textContent = navDropdown.classList.contains('active') ? '▲' : '▼';
+        });
+
+        // Close dropdown when clicking outside
+        document.addEventListener('click', function(e) {
+          if (!navToggle.contains(e.target) && !navDropdown.contains(e.target)) {
+            navDropdown.classList.remove('active');
+            navArrow.textContent = '▼';
+          }
+        });
+      });
+    </script>
+  </body>
+</html>

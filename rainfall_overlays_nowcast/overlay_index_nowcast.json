@@ -1,0 +1,77 @@
+{
+  "mode": "nowcast",
+  "bounds": {
+    "north": -0.789107298859269,
+    "south": -1.1161577474773121,
+    "east": 116.9541740876315,
+    "west": 116.51591625283287
+  },
+  "generated": "2025-11-04T11:28:17.958860",
+  "files": [
+    {
+      "timestamp": "2025-11-04_08:00",
+      "filename": "rainfall_nowcast_2025-11-04_08-00.png",
+      "index": 0
+    },
+    {
+      "timestamp": "2025-11-04_09:00",
+      "filename": "rainfall_nowcast_2025-11-04_09-00.png",
+      "index": 1
+    },
+    {
+      "timestamp": "2025-11-04_10:00",
+      "filename": "rainfall_nowcast_2025-11-04_10-00.png",
+      "index": 2
+    },
+    {
+      "timestamp": "2025-11-04_11:00",
+      "filename": "rainfall_nowcast_2025-11-04_11-00.png",
+      "index": 3
+    },
+    {
+      "timestamp": "2025-11-04_12:00",
+      "filename": "rainfall_nowcast_2025-11-04_12-00.png",
+      "index": 4
+    },
+    {
+      "timestamp": "2025-11-04_13:00",
+      "filename": "rainfall_nowcast_2025-11-04_13-00.png",
+      "index": 5
+    },
+    {
+      "timestamp": "2025-11-04_14:00",
+      "filename": "rainfall_nowcast_2025-11-04_14-00.png",
+      "index": 6
+    },
+    {
+      "timestamp": "2025-11-04_15:00",
+      "filename": "rainfall_nowcast_2025-11-04_15-00.png",
+      "index": 7
+    },
+    {
+      "timestamp": "2025-11-04_16:00",
+      "filename": "rainfall_nowcast_2025-11-04_16-00.png",
+      "index": 8
+    },
+    {
+      "timestamp": "2025-11-04_17:00",
+      "filename": "rainfall_nowcast_2025-11-04_17-00.png",
+      "index": 9
+    },
+    {
+      "timestamp": "2025-11-04_18:00",
+      "filename": "rainfall_nowcast_2025-11-04_18-00.png",
+      "index": 10
+    },
+    {
+      "timestamp": "2025-11-04_19:00",
+      "filename": "rainfall_nowcast_2025-11-04_19-00.png",
+      "index": 11
+    },
+    {
+      "timestamp": "2025-11-04_20:00",
+      "filename": "rainfall_nowcast_2025-11-04_20-00.png",
+      "index": 12
+    }
+  ]
+}

@@ -1,0 +1,2398 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitoring Curah Hujan - IKN</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 10px;
+            background: #f5f5f5;
+            margin: 0;
+            height: 100vh;
+            overflow-x: auto;
+        }
+
+        .main-container {
+            display: flex;
+            width: 100%;
+            height: calc(100vh - 20px);
+            gap: 10px;
+        }
+
+        .left-panel {
+            flex: 1;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            padding: 10px;
+            overflow-y: auto;
+        }
+
+        .center-panel {
+            flex: 3;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .right-panel {
+            flex: 2;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            padding: 10px;
+            overflow-y: auto;
+        }
+
+        .panel-title {
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #333;
+            text-align: center;
+            border-bottom: 2px solid #007bff;
+            padding-bottom: 6px;
+        }
+
+        /* Left Panel - Station List */
+        .stations-list {
+            margin-bottom: 12px;
+            max-height: calc(100vh - 100px);
+            overflow-y: auto;
+            padding-right: 5px;
+        }
+
+        .stations-list::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .stations-list::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 3px;
+        }
+
+        .stations-list::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 3px;
+        }
+
+        .station-item {
+            margin-bottom: 6px;
+            padding: 8px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            border: 2px solid transparent;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .station-item:hover {
+            background: #e9ecef;
+            transform: translateY(-2px);
+        }
+
+        /* Visual separators between intensity groups */
+        .station-item.group-start-very-heavy {
+            border-top: 3px solid #e74c3c;
+            margin-top: 0;
+        }
+
+        .station-item.group-start-heavy {
+            border-top: 2px solid #e67e22;
+            margin-top: 8px;
+        }
+
+        .station-item.group-start-moderate {
+            border-top: 2px solid #f1c40f;
+            margin-top: 8px;
+        }
+
+        .station-item.group-start-light {
+            border-top: 2px solid #3498db;
+            margin-top: 8px;
+        }
+
+        .station-item.group-start-none {
+            border-top: 2px solid #95a5a6;
+            margin-top: 8px;
+        }
+
+        .station-item.active {
+            border-color: #007bff;
+            background: #e7f3ff;
+        }
+
+        .station-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .station-name {
+            font-weight: bold;
+            color: #333;
+            font-size: 14px;
+        }
+
+        .station-intensity {
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 10px;
+            font-weight: bold;
+            color: white;
+        }
+
+        .intensity-none {
+            background: #95a5a6;
+        }
+
+        .intensity-light {
+            background: #3498db;
+        }
+
+        .intensity-moderate {
+            background: #f1c40f;
+            color: #333;
+        }
+
+        .intensity-heavy {
+            background: #e67e22;
+        }
+
+        .intensity-very-heavy {
+            background: #e74c3c;
+        }
+
+        .station-data {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #666;
+        }
+
+        .rainfall-value {
+            font-size: 16px;
+            font-weight: bold;
+            color: #007bff;
+        }
+
+        /* Center Panel - Map */
+        #map {
+            flex: 1;
+            border-radius: 5px;
+            min-height: 500px;
+            position: relative;
+        }
+
+        /* Floating Navigation for Interpolation */
+        .interpolation-panel {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            padding: 12px 15px;
+            z-index: 1000;
+            max-width: 90%;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .interpolation-title {
+            font-size: 13px;
+            font-weight: bold;
+            color: #333;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+            padding: 8px 15px;
+            padding-right: 15px;
+            border-right: 2px solid #007bff;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+            user-select: none;
+        }
+
+        .interpolation-title:hover {
+            background: linear-gradient(135deg, #56CCF2, #2F80ED);
+            color: white;
+            transform: scale(1.05);
+            box-shadow: 0 2px 8px rgba(86, 204, 242, 0.3);
+        }
+
+        .interpolation-title.isohyet-hidden {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+            color: white;
+        }
+
+        .interpolation-title.isohyet-hidden:hover {
+            background: linear-gradient(135deg, #c0392b, #e74c3c);
+        }
+
+        .interpolation-title .toggle-icon {
+            font-size: 10px;
+            margin-left: 3px;
+        }
+
+        .interpolation-buttons-wrapper {
+            position: relative;
+            overflow: hidden;
+            flex: 1;
+            max-width: 600px;
+        }
+
+        .interpolation-buttons {
+            display: flex;
+            gap: 8px;
+            transition: transform 0.3s ease;
+        }
+
+        .time-filter-btn {
+            padding: 8px 16px;
+            border: 1px solid #dee2e6;
+            background: white;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 11px;
+            font-weight: 500;
+            color: #495057;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .time-filter-btn:hover {
+            background: #f8f9fa;
+            border-color: #007bff;
+            transform: translateY(-2px);
+            box-shadow: 0 2px 8px rgba(0, 123, 255, 0.2);
+        }
+
+        .time-filter-btn.active {
+            background: linear-gradient(135deg, #56CCF2 0%, #2F80ED 100%);
+            color: white;
+            border-color: #56CCF2;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(86, 204, 242, 0.4);
+        }
+
+        .time-filter-btn .time-label {
+            flex: 1;
+        }
+
+        .time-filter-btn .time-icon {
+            font-size: 14px;
+        }
+
+        .slide-btn {
+            background: linear-gradient(135deg, #56CCF2 0%, #2F80ED 100%);
+            border: none;
+            color: white;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            flex-shrink: 0;
+            box-shadow: 0 2px 8px rgba(86, 204, 242, 0.3);
+        }
+
+        .slide-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 4px 12px rgba(86, 204, 242, 0.5);
+        }
+
+        .slide-btn:active {
+            transform: scale(0.95);
+        }
+
+        .slide-btn:disabled {
+            background: #dee2e6;
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+
+        .interpolation-info {
+            padding: 6px 12px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            font-size: 10px;
+            color: #6c757d;
+            border-left: 3px solid #007bff;
+            white-space: nowrap;
+        }
+
+        /* Isohyet Legend */
+        .isohyet-legend {
+            position: absolute;
+            bottom: 15px;
+            right: 15px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+            padding: 10px;
+            z-index: 1000;
+            min-width: 160px;
+            transition: all 0.3s ease;
+        }
+
+        .isohyet-legend.hidden {
+            transform: translateX(200px);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .legend-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            padding-bottom: 6px;
+            border-bottom: 2px solid #007bff;
+        }
+
+        .legend-title {
+            font-size: 10px;
+            font-weight: bold;
+            color: #333;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .legend-toggle {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            color: #666;
+            padding: 0;
+            width: 18px;
+            height: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+        }
+
+        .legend-toggle:hover {
+            color: #007bff;
+            transform: scale(1.2);
+        }
+
+        .legend-items {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 9px;
+        }
+
+        .legend-color-box {
+            width: 30px;
+            height: 15px;
+            border-radius: 3px;
+            border: 1px solid rgba(0, 0, 0, 0.1);
+            flex-shrink: 0;
+        }
+
+        .legend-label {
+            color: #495057;
+            font-weight: 500;
+        }
+
+        .legend-value {
+            color: #6c757d;
+            font-size: 8px;
+        }
+
+        .legend-separator {
+            height: 1px;
+            background: linear-gradient(to right, transparent, #dee2e6, transparent);
+            margin: 8px 0;
+        }
+
+        .legend-section {
+            margin-bottom: 10px;
+        }
+
+        .legend-section:last-child {
+            margin-bottom: 0;
+        }
+
+        .legend-section-title {
+            font-size: 9px;
+            font-weight: 600;
+            color: #495057;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        /* Marker Icon Legend */
+        .marker-legend {
+            position: absolute;
+            bottom: 15px;
+            left: 60px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+            padding: 10px;
+            z-index: 1000;
+            min-width: 160px;
+            transition: all 0.3s ease;
+        }
+
+        .marker-legend.hidden {
+            transform: translateX(-220px);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .marker-legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 9px;
+            margin-bottom: 4px;
+        }
+
+        .marker-legend-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .marker-icon-preview {
+            width: 24px;
+            height: 24px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .marker-icon-preview img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        /* Toggle button when legend is hidden */
+        .legends-toggle-btn {
+            position: absolute;
+            bottom: 15px;
+            right: 15px;
+            background: linear-gradient(135deg, #56CCF2 0%, #2F80ED 100%);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            cursor: pointer;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 999;
+            box-shadow: 0 2px 8px rgba(86, 204, 242, 0.4);
+            transition: all 0.3s ease;
+        }
+
+        .legends-toggle-btn.hidden {
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(0);
+        }
+
+        .legends-toggle-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 4px 12px rgba(86, 204, 242, 0.6);
+        }
+
+        /* Weather Icon Marker */
+        .weather-icon-marker {
+            background: transparent !important;
+            border: none !important;
+            transition: all 0.3s ease;
+        }
+
+        .weather-icon-marker:hover {
+            transform: scale(1.2);
+        }
+
+        /* Right Panel - Charts */
+        .right-panel {
+            overflow-y: auto;
+            max-height: calc(100vh - 40px);
+        }
+
+        .chart-container {
+            margin-bottom: 15px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            padding: 10px;
+        }
+
+        .chart-title {
+            font-size: 12px;
+            font-weight: bold;
+            color: #495057;
+            margin-bottom: 8px;
+            text-align: center;
+        }
+
+        .chart-wrapper {
+            position: relative;
+            height: 250px;
+        }
+
+        .no-data {
+            text-align: center;
+            padding: 40px;
+            color: #a0aec0;
+            font-style: italic;
+        }
+
+        /* Legend for Map */
+        .leaflet-popup-content-wrapper {
+            border-radius: 8px;
+        }
+
+        .custom-popup {
+            font-size: 12px;
+        }
+
+        .custom-popup strong {
+            display: block;
+            margin-bottom: 5px;
+            color: #007bff;
+        }
+    </style>
+</head>
+<body>
+    <div class="main-container">
+        <!-- Left Panel: Station List -->
+        <div class="left-panel">
+            <div class="panel-title">Pos Curah Hujan</div>
+            <div class="stations-list" id="stationList"></div>
+        </div>
+
+        <!-- Center Panel: Map -->
+        <div class="center-panel">
+            <div class="panel-title">Peta Sebaran Pos Hujan</div>
+            <div id="map">
+                <!-- Floating Interpolation Navigation -->
+                <div class="interpolation-panel">
+                    <div class="interpolation-title" id="isohyet-toggle" onclick="toggleIsohyet()" title="Klik untuk Show/Hide Isohyet">
+                        <span>🌧️</span>
+                        <span>Isohyet</span>
+                        <span class="toggle-icon" id="toggle-icon">👁️</span>
+                    </div>
+                    
+                    <button class="slide-btn" id="slide-left" onclick="slideButtons('left')">◀</button>
+                    
+                    <div class="interpolation-buttons-wrapper">
+                        <div class="interpolation-buttons" id="filter-buttons">
+                            <button class="time-filter-btn active" data-filter="1h">
+                                <span class="time-icon">⏱️</span>
+                                <span class="time-label">1 Jam Terakhir</span>
+                            </button>
+                            <button class="time-filter-btn" data-filter="2h">
+                                <span class="time-icon">⏱️</span>
+                                <span class="time-label">2 Jam Terakhir</span>
+                            </button>
+                            <button class="time-filter-btn" data-filter="6h">
+                                <span class="time-icon">⏱️</span>
+                                <span class="time-label">6 Jam Terakhir</span>
+                            </button>
+                            <button class="time-filter-btn" data-filter="24h">
+                                <span class="time-icon">⏱️</span>
+                                <span class="time-label">24 Jam Terakhir</span>
+                            </button>
+                            <button class="time-filter-btn" data-filter="1d">
+                                <span class="time-icon">📅</span>
+                                <span class="time-label">1 Hari Yang Lalu</span>
+                            </button>
+                            <button class="time-filter-btn" data-filter="2d">
+                                <span class="time-icon">📅</span>
+                                <span class="time-label">2 Hari Yang Lalu</span>
+                            </button>
+                            <button class="time-filter-btn" data-filter="3d">
+                                <span class="time-icon">📅</span>
+                                <span class="time-label">3 Hari Yang Lalu</span>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <button class="slide-btn" id="slide-right" onclick="slideButtons('right')">▶</button>
+                    
+                    <div class="interpolation-info">
+                        <strong>📊</strong> <span id="interpolation-status">Siap</span>
+                    </div>
+                </div>
+
+                <!-- Combined Legends - Single Panel in Bottom Right -->
+                <div class="isohyet-legend" id="combined-legends">
+                    <div class="legend-header">
+                        <div class="legend-title">
+                            <span>📊</span>
+                            <span>Legenda Peta</span>
+                        </div>
+                        <button class="legend-toggle" onclick="toggleAllLegends()" title="Sembunyikan Legenda">
+                            ✕
+                        </button>
+                    </div>
+                    
+                    <!-- Isohyet Section -->
+                    <div class="legend-section">
+                        <div class="legend-section-title">
+                            <span>🌈</span>
+                            <span>Isohyet</span>
+                        </div>
+                        <div class="legend-items">
+                            <div class="legend-item">
+                                <div class="legend-color-box" style="background: rgba(231, 76, 60, 0.78);"></div>
+                                <div>
+                                    <div class="legend-label">Sangat Lebat</div>
+                                    <div class="legend-value">> 20 mm/jam</div>
+                                </div>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color-box" style="background: rgba(230, 126, 34, 0.70);"></div>
+                                <div>
+                                    <div class="legend-label">Lebat</div>
+                                    <div class="legend-value">10 - 20 mm/jam</div>
+                                </div>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color-box" style="background: rgba(241, 196, 15, 0.59);"></div>
+                                <div>
+                                    <div class="legend-label">Sedang</div>
+                                    <div class="legend-value">5 - 10 mm/jam</div>
+                                </div>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color-box" style="background: rgba(52, 152, 219, 0.47);"></div>
+                                <div>
+                                    <div class="legend-label">Ringan</div>
+                                    <div class="legend-value">0.1 - 5 mm/jam</div>
+                                </div>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color-box" style="background: rgba(149, 165, 166, 0);"></div>
+                                <div>
+                                    <div class="legend-label">Tidak Hujan</div>
+                                    <div class="legend-value">0 mm/jam</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Separator -->
+                    <div class="legend-separator"></div>
+
+                    <!-- Marker Icons Section -->
+                    <div class="legend-section">
+                        <div class="legend-section-title">
+                            <span>🌧️</span>
+                            <span>Icon Pos Hujan</span>
+                        </div>
+                        <div class="legend-items">
+                            <div class="marker-legend-item">
+                                <div class="marker-icon-preview">
+                                    <img src="data/icon/sangat_lebat.png" alt="Sangat Lebat">
+                                </div>
+                                <div>
+                                    <div class="legend-label">Sangat Lebat</div>
+                                    <div class="legend-value">> 20 mm</div>
+                                </div>
+                            </div>
+                            <div class="marker-legend-item">
+                                <div class="marker-icon-preview">
+                                    <img src="data/icon/lebat.png" alt="Lebat">
+                                </div>
+                                <div>
+                                    <div class="legend-label">Lebat</div>
+                                    <div class="legend-value">10 - 20 mm</div>
+                                </div>
+                            </div>
+                            <div class="marker-legend-item">
+                                <div class="marker-icon-preview">
+                                    <img src="data/icon/sedang.png" alt="Sedang">
+                                </div>
+                                <div>
+                                    <div class="legend-label">Sedang</div>
+                                    <div class="legend-value">5 - 10 mm</div>
+                                </div>
+                            </div>
+                            <div class="marker-legend-item">
+                                <div class="marker-icon-preview">
+                                    <img src="data/icon/ringan.png" alt="Ringan">
+                                </div>
+                                <div>
+                                    <div class="legend-label">Ringan</div>
+                                    <div class="legend-value">0.1 - 5 mm</div>
+                                </div>
+                            </div>
+                            <div class="marker-legend-item">
+                                <div class="marker-icon-preview">
+                                    <img src="data/icon/tidak_hujan.png" alt="Tidak Hujan">
+                                </div>
+                                <div>
+                                    <div class="legend-label">Tidak Hujan</div>
+                                    <div class="legend-value">0 mm</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Show Legends Button -->
+                <button class="legends-toggle-btn hidden" id="legends-toggle-btn" onclick="toggleAllLegends()" title="Tampilkan Legenda">
+                    📊
+                </button>
+            </div>
+        </div>
+
+        <!-- Right Panel: Charts -->
+        <div class="right-panel">
+            <div class="panel-title">Data Curah Hujan</div>
+            <div id="chartsContainer">
+                <div class="no-data">Pilih pos hujan untuk melihat data</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Data pos hujan di IKN Sepaku - Area lebih jarang (contoh data)
+        const rainfallStations = [
+            { id: 1, name: 'PCH 1 Pemaluan', lat: -1.000, lon: 116.606, current: 5.2, location: 'Pemaluan',
+              max24h: 8.5, maxMonthly: 125.3,
+              returnPeriodHourly: { 2: 12.0, 5: 18.5, 10: 24.0, 25: 32.5, 50: 40.0, 100: 48.5 },
+              returnPeriodDaily: { 2: 85.0, 5: 125.0, 10: 165.0, 25: 215.0, 50: 260.0, 100: 310.0 }
+            },
+            { id: 2, name: 'PCH 2 Pemaluan', lat: -0.919, lon: 116.601, current: 3.8, location: 'Pemaluan',
+              max24h: 12.8, maxMonthly: 185.7,
+              returnPeriodHourly: { 2: 15.0, 5: 22.0, 10: 28.5, 25: 38.0, 50: 46.5, 100: 56.0 },
+              returnPeriodDaily: { 2: 95.0, 5: 145.0, 10: 190.0, 25: 245.0, 50: 295.0, 100: 350.0 }
+            },
+            { id: 3, name: 'PCH 3 Bukit Raya', lat: -0.922, lon: 116.661, current: 8.4, location: 'Bukit Raya',
+              max24h: 6.2, maxMonthly: 98.4,
+              returnPeriodHourly: { 2: 10.0, 5: 15.5, 10: 20.0, 25: 27.5, 50: 34.0, 100: 41.5 },
+              returnPeriodDaily: { 2: 72.0, 5: 105.0, 10: 140.0, 25: 185.0, 50: 225.0, 100: 270.0 }
+            },
+            { id: 4, name: 'PCH 4 Bukit Raya', lat: -0.899, lon: 116.712, current: 12.6, location: 'Bukit Raya',
+              max24h: 18.9, maxMonthly: 245.6,
+              returnPeriodHourly: { 2: 20.0, 5: 30.0, 10: 38.5, 25: 50.0, 50: 61.0, 100: 73.5 },
+              returnPeriodDaily: { 2: 125.0, 5: 185.0, 10: 240.0, 25: 310.0, 50: 375.0, 100: 445.0 }
+            },
+            { id: 5, name: 'PCH 5 Bukit Raya', lat: -0.919, lon: 116.751, current: 15.3, location: 'Bukit Raya',
+              max24h: 10.3, maxMonthly: 156.8,
+              returnPeriodHourly: { 2: 13.5, 5: 20.0, 10: 26.0, 25: 35.0, 50: 43.0, 100: 52.0 },
+              returnPeriodDaily: { 2: 88.0, 5: 135.0, 10: 178.0, 25: 230.0, 50: 278.0, 100: 330.0 }
+            },
+            { id: 6, name: 'PCH 6 Sungai Payang', lat: -0.777, lon: 116.718, current: 18.7, location: 'Sungai Payang',
+              max24h: 22.5, maxMonthly: 298.4,
+              returnPeriodHourly: { 2: 24.0, 5: 35.5, 10: 45.5, 25: 58.5, 50: 71.0, 100: 85.0 },
+              returnPeriodDaily: { 2: 145.0, 5: 215.0, 10: 280.0, 25: 360.0, 50: 435.0, 100: 515.0 }
+            },
+            { id: 7, name: 'PCH 7 Tengin Baru', lat: -0.819, lon: 116.810, current: 22.4, location: 'Tengin Baru',
+              max24h: 7.8, maxMonthly: 118.5,
+              returnPeriodHourly: { 2: 11.5, 5: 17.0, 10: 22.0, 25: 30.0, 50: 37.0, 100: 45.0 },
+              returnPeriodDaily: { 2: 78.0, 5: 115.0, 10: 152.0, 25: 198.0, 50: 240.0, 100: 288.0 }
+            },
+            { id: 8, name: 'PCH 8 Suko Mulyo', lat: -0.897, lon: 116.873, current: 26.8, location: 'Suko Mulyo',
+              max24h: 15.4, maxMonthly: 215.9,
+              returnPeriodHourly: { 2: 17.5, 5: 26.0, 10: 33.5, 25: 44.0, 50: 54.0, 100: 65.0 },
+              returnPeriodDaily: { 2: 110.0, 5: 165.0, 10: 215.0, 25: 280.0, 50: 340.0, 100: 405.0 }
+            },
+            { id: 9, name: 'PCH 9 Suko Mulyo', lat: -0.904, lon: 116.890, current: 31.5, location: 'Suko Mulyo',
+              max24h: 4.5, maxMonthly: 76.3,
+              returnPeriodHourly: { 2: 8.5, 5: 13.0, 10: 17.0, 25: 23.5, 50: 29.0, 100: 35.5 },
+              returnPeriodDaily: { 2: 62.0, 5: 92.0, 10: 122.0, 25: 160.0, 50: 195.0, 100: 235.0 }
+            },
+            { id: 10, name: 'PCH 10 Semoi Dua', lat: -0.981, lon: 116.881, current: 35.2, location: 'Semoi Dua',
+              max24h: 17.2, maxMonthly: 234.8,
+              returnPeriodHourly: { 2: 19.0, 5: 28.0, 10: 36.0, 25: 47.5, 50: 58.0, 100: 70.0 },
+              returnPeriodDaily: { 2: 118.0, 5: 175.0, 10: 228.0, 25: 295.0, 50: 358.0, 100: 425.0 }
+            },
+            { id: 11, name: 'PCH 11 Wonosari', lat: -0.977, lon: 116.809, current: 38.9, location: 'Wonosari',
+              max24h: 11.5, maxMonthly: 168.9,
+              returnPeriodHourly: { 2: 14.0, 5: 21.0, 10: 27.5, 25: 36.5, 50: 45.0, 100: 54.5 },
+              returnPeriodDaily: { 2: 92.0, 5: 140.0, 10: 185.0, 25: 240.0, 50: 290.0, 100: 345.0 }
+            },
+            { id: 12, name: 'PCH 12 Pemaluan', lat: -0.982, lon: 116.684, current: 42.6, location: 'Pemaluan',
+              max24h: 24.8, maxMonthly: 325.7,
+              returnPeriodHourly: { 2: 26.0, 5: 38.5, 10: 49.5, 25: 63.5, 50: 77.0, 100: 92.0 },
+              returnPeriodDaily: { 2: 155.0, 5: 230.0, 10: 300.0, 25: 385.0, 50: 465.0, 100: 550.0 }
+            },
+            { id: 13, name: 'PCH Eksisting Pemaluan', lat: -1.041, lon: 116.653, current: 2.4, location: 'Pemaluan',
+              max24h: 7.2, maxMonthly: 108.6,
+              returnPeriodHourly: { 2: 10.5, 5: 16.0, 10: 21.0, 25: 28.5, 50: 35.5, 100: 43.0 },
+              returnPeriodDaily: { 2: 75.0, 5: 110.0, 10: 145.0, 25: 190.0, 50: 230.0, 100: 275.0 }
+            },
+            { id: 14, name: 'PCH Nursery Sepaku', lat: -0.867, lon: 116.741, current: 6.7, location: 'Sepaku',
+              max24h: 14.6, maxMonthly: 198.2,
+              returnPeriodHourly: { 2: 16.5, 5: 24.5, 10: 31.5, 25: 42.0, 50: 51.5, 100: 62.0 },
+              returnPeriodDaily: { 2: 105.0, 5: 158.0, 10: 205.0, 25: 265.0, 50: 322.0, 100: 385.0 }
+            },
+            { id: 15, name: 'PCH Eksiting Karang Jinawi', lat: -0.861, lon: 116.793, current: 11.3, location: 'Karang Jinawi',
+              max24h: 16.8, maxMonthly: 224.5,
+              returnPeriodHourly: { 2: 18.0, 5: 27.0, 10: 35.0, 25: 46.5, 50: 57.0, 100: 68.5 },
+              returnPeriodDaily: { 2: 115.0, 5: 172.0, 10: 225.0, 25: 290.0, 50: 352.0, 100: 420.0 }
+            },
+            { id: 16, name: 'PCH Eksisting Tengin Baru', lat: -0.913, lon: 116.819, current: 0, location: 'Tengin Baru',
+              max24h: 13.2, maxMonthly: 178.4,
+              returnPeriodHourly: { 2: 15.5, 5: 23.0, 10: 30.0, 25: 40.0, 50: 49.0, 100: 59.0 },
+              returnPeriodDaily: { 2: 98.0, 5: 148.0, 10: 195.0, 25: 255.0, 50: 310.0, 100: 370.0 }
+            }
+        ];
+
+        let selectedStation = null;
+        let map = null;
+        let markers = {};
+        let interpolationLayer = null;
+        let currentTimeFilter = '1h';
+        let isohyetVisible = true;
+        let dasBoundary = null; // Store DAS boundary for masking
+        let charts = {
+            hourly24: null,
+            daily10: null,
+            daily30: null
+        };
+
+        // Initialize the application
+        function init() {
+            initMap();
+            renderStationList();
+            initInterpolationControls();
+            initSlideButtons();
+            
+            // Auto-select station with highest rainfall
+            const highestRainfallStation = rainfallStations.reduce((max, station) => 
+                station.current > max.current ? station : max
+            );
+            selectStation(highestRainfallStation.id);
+        }
+
+        // Initialize Leaflet map
+        function initMap() {
+            // Center map at IKN Sepaku (Ibu Kota Nusantara)
+            const iknLat = -0.8567;  // IKN Sepaku latitude
+            const iknLon = 116.9167; // IKN Sepaku longitude
+
+            map = L.map('map', {
+                zoomControl: false  // Disable default zoom control
+            }).setView([iknLat, iknLon], 12);
+
+            // Add zoom control to bottom left
+            L.control.zoom({
+                position: 'bottomleft'
+            }).addTo(map);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors',
+                maxZoom: 18
+            }).addTo(map);
+
+            // Add markers for each station
+            rainfallStations.forEach(station => {
+                const color = getRainfallColor(station.current);
+                const intensity = getRainfallIntensity(station.current);
+                const weatherIcon = createWeatherIcon(station.current);
+                
+                const marker = L.marker([station.lat, station.lon], {
+                    icon: weatherIcon
+                }).addTo(map);
+
+                // Create styled popup content
+                const popupContent = `
+                    <div style="
+                        min-width: 480px;
+                        font-family: Arial, sans-serif;
+                        background: linear-gradient(135deg, #bdc3c7 0%, #7f8c8d 100%);
+                        padding: 0;
+                        margin: -20px -20px -15px -20px;
+                        border-radius: 15px;
+                        box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+                        position: relative;
+                        overflow: hidden;
+                    ">
+                        <!-- Header Section -->
+                        <div style="
+                            background: linear-gradient(135deg, rgba(255,255,255,0.95), rgba(255,255,255,0.85));
+                            padding: 15px;
+                            border-bottom: 2px solid #95a5a6;
+                        ">
+                            <div style="
+                                display: flex;
+                                justify-content: space-between;
+                                align-items: center;
+                                margin-bottom: 8px;
+                            ">
+                                <div style="
+                                    font-size: 14px;
+                                    font-weight: 700;
+                                    color: #2d3748;
+                                    display: flex;
+                                    align-items: center;
+                                    gap: 6px;
+                                ">
+                                    🌧️ ${station.name}
+                                </div>
+                                <div style="
+                                    background: ${intensity.class === 'intensity-none' ? '#95a5a6' : 
+                                                 intensity.class === 'intensity-light' ? '#3498db' :
+                                                 intensity.class === 'intensity-moderate' ? '#f1c40f' :
+                                                 intensity.class === 'intensity-heavy' ? '#e67e22' : '#e74c3c'};
+                                    color: ${intensity.class === 'intensity-moderate' ? '#333' : 'white'};
+                                    padding: 4px 10px;
+                                    border-radius: 12px;
+                                    font-size: 9px;
+                                    font-weight: 700;
+                                    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+                                ">
+                                    ${intensity.text}
+                                </div>
+                            </div>
+                            <div style="
+                                font-size: 11px;
+                                color: #6c757d;
+                                display: flex;
+                                align-items: center;
+                                gap: 5px;
+                            ">
+                                📍 ${station.location}
+                            </div>
+                        </div>
+
+                        <!-- Main Data Section -->
+                        <div style="
+                            background: white;
+                            padding: 15px;
+                        ">
+                            <!-- Current Rainfall -->
+                            <div style="
+                                background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+                                padding: 15px;
+                                border-radius: 10px;
+                                margin-bottom: 12px;
+                                border-left: 4px solid ${color};
+                                box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+                            ">
+                                <div style="
+                                    font-size: 11px;
+                                    color: #6c757d;
+                                    margin-bottom: 5px;
+                                    font-weight: 600;
+                                ">
+                                    💧 Curah Hujan Saat Ini
+                                </div>
+                                <div style="
+                                    font-size: 28px;
+                                    font-weight: 700;
+                                    color: ${color};
+                                    display: flex;
+                                    align-items: baseline;
+                                    gap: 5px;
+                                ">
+                                    ${station.current}
+                                    <span style="font-size: 14px; color: #6c757d;">mm</span>
+                                </div>
+                            </div>
+
+                            <!-- Intensity Scale -->
+                            <div style="
+                                background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+                                padding: 12px;
+                                border-radius: 10px;
+                                margin-bottom: 12px;
+                            ">
+                                <div style="
+                                    font-size: 11px;
+                                    font-weight: 600;
+                                    color: #495057;
+                                    margin-bottom: 8px;
+                                    display: flex;
+                                    align-items: center;
+                                    gap: 5px;
+                                ">
+                                    📊 Skala Intensitas
+                                </div>
+                                <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; font-size: 8px;">
+                                    <div style="
+                                        background: ${station.current === 0 ? 'linear-gradient(135deg, #95a5a6, #7f8c8d)' : 'rgba(149,164,166,0.2)'};
+                                        color: ${station.current === 0 ? 'white' : '#666'};
+                                        padding: 4px;
+                                        border-radius: 4px;
+                                        text-align: center;
+                                        font-weight: ${station.current === 0 ? '600' : '400'};
+                                        box-shadow: ${station.current === 0 ? '0 2px 6px rgba(149,164,166,0.3)' : 'none'};
+                                    ">
+                                        <div style="font-size: 8px;">Tidak</div>
+                                        <div style="font-size: 6px; opacity: 0.8;">0mm</div>
+                                    </div>
+                                    <div style="
+                                        background: ${station.current > 0 && station.current < 5 ? 'linear-gradient(135deg, #3498db, #2980b9)' : 'rgba(52,152,219,0.2)'};
+                                        color: ${station.current > 0 && station.current < 5 ? 'white' : '#666'};
+                                        padding: 4px;
+                                        border-radius: 4px;
+                                        text-align: center;
+                                        font-weight: ${station.current > 0 && station.current < 5 ? '600' : '400'};
+                                        box-shadow: ${station.current > 0 && station.current < 5 ? '0 2px 6px rgba(52,152,219,0.3)' : 'none'};
+                                    ">
+                                        <div style="font-size: 8px;">Ringan</div>
+                                        <div style="font-size: 6px; opacity: 0.8;">0.1-5mm</div>
+                                    </div>
+                                    <div style="
+                                        background: ${station.current >= 5 && station.current < 10 ? 'linear-gradient(135deg, #f1c40f, #f39c12)' : 'rgba(241,196,15,0.2)'};
+                                        color: ${station.current >= 5 && station.current < 10 ? '#333' : '#666'};
+                                        padding: 4px;
+                                        border-radius: 4px;
+                                        text-align: center;
+                                        font-weight: ${station.current >= 5 && station.current < 10 ? '600' : '400'};
+                                        box-shadow: ${station.current >= 5 && station.current < 10 ? '0 2px 6px rgba(241,196,15,0.3)' : 'none'};
+                                    ">
+                                        <div style="font-size: 8px;">Sedang</div>
+                                        <div style="font-size: 6px; opacity: 0.8;">5-10mm</div>
+                                    </div>
+                                    <div style="
+                                        background: ${station.current >= 10 && station.current < 20 ? 'linear-gradient(135deg, #e67e22, #d35400)' : 'rgba(230,126,34,0.2)'};
+                                        color: ${station.current >= 10 && station.current < 20 ? 'white' : '#666'};
+                                        padding: 4px;
+                                        border-radius: 4px;
+                                        text-align: center;
+                                        font-weight: ${station.current >= 10 && station.current < 20 ? '600' : '400'};
+                                        box-shadow: ${station.current >= 10 && station.current < 20 ? '0 2px 6px rgba(230,126,34,0.3)' : 'none'};
+                                    ">
+                                        <div style="font-size: 8px;">Lebat</div>
+                                        <div style="font-size: 6px; opacity: 0.8;">10-20mm</div>
+                                    </div>
+                                    <div style="
+                                        background: ${station.current >= 20 ? 'linear-gradient(135deg, #e74c3c, #c0392b)' : 'rgba(231,76,60,0.2)'};
+                                        color: ${station.current >= 20 ? 'white' : '#666'};
+                                        padding: 4px;
+                                        border-radius: 4px;
+                                        text-align: center;
+                                        font-weight: ${station.current >= 20 ? '600' : '400'};
+                                        box-shadow: ${station.current >= 20 ? '0 2px 6px rgba(231,76,60,0.3)' : 'none'};
+                                    ">
+                                        <div style="font-size: 8px;">Sangat</div>
+                                        <div style="font-size: 6px; opacity: 0.8;">>20mm</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Historical Maximum Data -->
+                            <div style="
+                                background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+                                padding: 12px;
+                                border-radius: 10px;
+                                margin-bottom: 12px;
+                                border-left: 4px solid #3498db;
+                            ">
+                                <div style="
+                                    font-size: 11px;
+                                    font-weight: 600;
+                                    color: #495057;
+                                    margin-bottom: 8px;
+                                    display: flex;
+                                    align-items: center;
+                                    gap: 5px;
+                                ">
+                                    📈 Data Historis Maksimum
+                                </div>
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                                    <div style="
+                                        background: white;
+                                        padding: 8px;
+                                        border-radius: 6px;
+                                        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+                                        border-left: 3px solid #3498db;
+                                    ">
+                                        <div style="font-size: 9px; color: #6c757d; margin-bottom: 3px;">
+                                            Max Per Jam (24 Jam)
+                                        </div>
+                                        <div style="font-size: 16px; font-weight: 700; color: #3498db;">
+                                            ${station.max24h} <span style="font-size: 10px;">mm</span>
+                                        </div>
+                                    </div>
+                                    <div style="
+                                        background: white;
+                                        padding: 8px;
+                                        border-radius: 6px;
+                                        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+                                        border-left: 3px solid #9b59b6;
+                                    ">
+                                        <div style="font-size: 9px; color: #6c757d; margin-bottom: 3px;">
+                                            Max Per Hari (1 Bulan)
+                                        </div>
+                                        <div style="font-size: 16px; font-weight: 700; color: #9b59b6;">
+                                            ${station.maxMonthly} <span style="font-size: 10px;">mm</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Return Period - Hourly -->
+                            <div style="
+                                background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+                                padding: 12px;
+                                border-radius: 10px;
+                                margin-bottom: 12px;
+                                border-left: 4px solid #e67e22;
+                            ">
+                                <div style="
+                                    font-size: 11px;
+                                    font-weight: 600;
+                                    color: #495057;
+                                    margin-bottom: 8px;
+                                    display: flex;
+                                    align-items: center;
+                                    gap: 5px;
+                                ">
+                                    ⏱️ Kala Ulang Hujan Jam-jaman
+                                </div>
+                                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; font-size: 9px;">
+                                    <div style="background: white; padding: 5px; border-radius: 5px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                        <div style="color: #6c757d; font-size: 8px;">R2</div>
+                                        <div style="font-weight: 600; color: #495057; font-size: 10px;">${station.returnPeriodHourly[2]} mm</div>
+                                    </div>
+                                    <div style="background: white; padding: 5px; border-radius: 5px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                        <div style="color: #6c757d; font-size: 8px;">R5</div>
+                                        <div style="font-weight: 600; color: #495057; font-size: 10px;">${station.returnPeriodHourly[5]} mm</div>
+                                    </div>
+                                    <div style="background: white; padding: 5px; border-radius: 5px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                        <div style="color: #6c757d; font-size: 8px;">R10</div>
+                                        <div style="font-weight: 600; color: #495057; font-size: 10px;">${station.returnPeriodHourly[10]} mm</div>
+                                    </div>
+                                    <div style="background: white; padding: 5px; border-radius: 5px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                        <div style="color: #6c757d; font-size: 8px;">R25</div>
+                                        <div style="font-weight: 600; color: #495057; font-size: 10px;">${station.returnPeriodHourly[25]} mm</div>
+                                    </div>
+                                    <div style="background: white; padding: 5px; border-radius: 5px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                        <div style="color: #6c757d; font-size: 8px;">R50</div>
+                                        <div style="font-weight: 600; color: #495057; font-size: 10px;">${station.returnPeriodHourly[50]} mm</div>
+                                    </div>
+                                    <div style="background: white; padding: 5px; border-radius: 5px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                        <div style="color: #6c757d; font-size: 8px;">R100</div>
+                                        <div style="font-weight: 600; color: #495057; font-size: 10px;">${station.returnPeriodHourly[100]} mm</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Return Period - Daily -->
+                            <div style="
+                                background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+                                padding: 12px;
+                                border-radius: 10px;
+                                margin-bottom: 12px;
+                                border-left: 4px solid #e74c3c;
+                            ">
+                                <div style="
+                                    font-size: 11px;
+                                    font-weight: 600;
+                                    color: #495057;
+                                    margin-bottom: 8px;
+                                    display: flex;
+                                    align-items: center;
+                                    gap: 5px;
+                                ">
+                                    📅 Kala Ulang Hujan Harian
+                                </div>
+                                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; font-size: 9px;">
+                                    <div style="background: white; padding: 5px; border-radius: 5px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                        <div style="color: #6c757d; font-size: 8px;">R2</div>
+                                        <div style="font-weight: 600; color: #495057; font-size: 10px;">${station.returnPeriodDaily[2]} mm</div>
+                                    </div>
+                                    <div style="background: white; padding: 5px; border-radius: 5px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                        <div style="color: #6c757d; font-size: 8px;">R5</div>
+                                        <div style="font-weight: 600; color: #495057; font-size: 10px;">${station.returnPeriodDaily[5]} mm</div>
+                                    </div>
+                                    <div style="background: white; padding: 5px; border-radius: 5px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                        <div style="color: #6c757d; font-size: 8px;">R10</div>
+                                        <div style="font-weight: 600; color: #495057; font-size: 10px;">${station.returnPeriodDaily[10]} mm</div>
+                                    </div>
+                                    <div style="background: white; padding: 5px; border-radius: 5px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                        <div style="color: #6c757d; font-size: 8px;">R25</div>
+                                        <div style="font-weight: 600; color: #495057; font-size: 10px;">${station.returnPeriodDaily[25]} mm</div>
+                                    </div>
+                                    <div style="background: white; padding: 5px; border-radius: 5px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                        <div style="color: #6c757d; font-size: 8px;">R50</div>
+                                        <div style="font-weight: 600; color: #495057; font-size: 10px;">${station.returnPeriodDaily[50]} mm</div>
+                                    </div>
+                                    <div style="background: white; padding: 5px; border-radius: 5px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                        <div style="color: #6c757d; font-size: 8px;">R100</div>
+                                        <div style="font-weight: 600; color: #495057; font-size: 10px;">${station.returnPeriodDaily[100]} mm</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Location Coordinates -->
+                            <div style="
+                                background: rgba(149,165,166,0.1);
+                                padding: 8px 12px;
+                                border-radius: 8px;
+                                margin-bottom: 12px;
+                                border: 1px solid rgba(149,165,166,0.2);
+                            ">
+                                <div style="
+                                    font-size: 10px;
+                                    color: #6c757d;
+                                    display: flex;
+                                    align-items: center;
+                                    gap: 5px;
+                                ">
+                                    📍 Koordinat: ${station.lat.toFixed(4)}°S, ${station.lon.toFixed(4)}°E
+                                </div>
+                            </div>
+
+                            <!-- Update Time -->
+                            <div style="
+                                background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+                                padding: 10px;
+                                border-radius: 8px;
+                                border-left: 4px solid #007bff;
+                                display: flex;
+                                justify-content: space-between;
+                                align-items: center;
+                            ">
+                                <div style="
+                                    display: flex;
+                                    flex-direction: column;
+                                    gap: 2px;
+                                ">
+                                    <div style="
+                                        font-size: 10px;
+                                        color: #6c757d;
+                                        display: flex;
+                                        align-items: center;
+                                        gap: 5px;
+                                    ">
+                                        🕒 Terakhir Diperbarui
+                                    </div>
+                                    <div style="
+                                        font-size: 11px;
+                                        font-weight: 600;
+                                        color: #495057;
+                                    ">
+                                        ${new Date().toLocaleDateString('id-ID', {
+                                            weekday: 'long',
+                                            year: 'numeric',
+                                            month: 'long',
+                                            day: 'numeric'
+                                        })}
+                                    </div>
+                                    <div style="
+                                        font-size: 10px;
+                                        color: #007bff;
+                                        font-weight: 500;
+                                    ">
+                                        ${new Date().toLocaleTimeString('id-ID', {
+                                            hour: '2-digit',
+                                            minute: '2-digit',
+                                            second: '2-digit'
+                                        })} WIB
+                                    </div>
+                                </div>
+                                <div style="
+                                    background: linear-gradient(135deg, #28a745, #20c997);
+                                    color: white;
+                                    padding: 4px 8px;
+                                    border-radius: 12px;
+                                    font-size: 8px;
+                                    font-weight: 600;
+                                    display: flex;
+                                    align-items: center;
+                                    gap: 3px;
+                                ">
+                                    <span style="
+                                        width: 6px;
+                                        height: 6px;
+                                        background: #fff;
+                                        border-radius: 50%;
+                                        display: inline-block;
+                                        animation: pulse 2s infinite;
+                                    "></span>
+                                    REAL-TIME
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Decorative Element -->
+                        <div style="
+                            position: absolute;
+                            top: -50px;
+                            right: -50px;
+                            width: 100px;
+                            height: 100px;
+                            background: radial-gradient(circle, rgba(255,255,255,0.1), transparent);
+                            border-radius: 50%;
+                        "></div>
+                    </div>
+                `;
+
+                marker.bindPopup(popupContent);
+
+                // Add hover events
+                marker.on('mouseover', function() {
+                    this.openPopup();
+                });
+
+                marker.on('mouseout', function() {
+                    this.closePopup();
+                });
+
+                marker.on('click', () => selectStation(station.id));
+                markers[station.id] = marker;
+            });
+
+            // Add zoom event listener to adjust icon size
+            map.on('zoomend', function() {
+                updateMarkerSizesByZoom();
+            });
+
+            // Add DAS Sanggai GeoJSON Layer using XMLHttpRequest
+            const xhr = new XMLHttpRequest();
+            xhr.open('GET', 'data/map/das_sanggai.geojson');
+            xhr.onload = function() {
+                if (xhr.status === 200) {
+                    try {
+                        const geojsonData = JSON.parse(xhr.responseText);
+                        
+                        // Store boundary for masking isohyet
+                        dasBoundary = geojsonData;
+                        
+                        const dasLayer = L.geoJSON(geojsonData, {
+                            style: function(feature) {
+                                // Gunakan warna dari property 'color', atau default jika tidak ada
+                                const featureColor = feature.properties.color || "#3399ff";
+                                return {
+                                    color: featureColor,
+                                    weight: 2,
+                                    opacity: 0.8,
+                                    fillColor: featureColor,
+                                    fillOpacity: 0.3
+                                };
+                            },
+                            onEachFeature: function(feature, layer) {
+                                if (feature.properties) {
+                                    let popupContent = '<div style="font-family: Arial; min-width: 200px;">';
+                                    popupContent += '<h4 style="margin: 0 0 8px 0; color: ' + (feature.properties.color || '#0066cc') + ';">DAS Sanggai</h4>';
+                                    
+                                    if (feature.properties.GM_LAYER) {
+                                        popupContent += `<b>Sub-DAS:</b> ${feature.properties.GM_LAYER}<br>`;
+                                    }
+                                    if (feature.properties.NO_SUB_DAS) {
+                                        popupContent += `<b>No Sub-DAS:</b> ${feature.properties.NO_SUB_DAS}<br>`;
+                                    }
+                                    if (feature.properties.GM_TYPE) {
+                                        popupContent += `<b>Tipe:</b> ${feature.properties.GM_TYPE}<br>`;
+                                    }
+                                    
+                                    popupContent += '</div>';
+                                    layer.bindPopup(popupContent);
+                                }
+                            }
+                        });
+                        
+                        dasLayer.addTo(map);
+                        
+                        // Fit map bounds to DAS Sanggai extent
+                        map.fitBounds(dasLayer.getBounds(), {
+                            padding: [50, 50] // Add padding around the boundary
+                        });
+                        
+                        console.log('DAS Sanggai layer loaded successfully in rainfall map');
+                        
+                    } catch (e) {
+                        console.error('Error parsing GeoJSON:', e);
+                    }
+                } else {
+                    console.error('Error loading DAS Sanggai GeoJSON. Status:', xhr.status);
+                }
+            };
+            xhr.onerror = function() {
+                console.error('Network error loading DAS Sanggai GeoJSON');
+            };
+            xhr.send();
+
+            // Set initial marker sizes based on zoom
+            updateMarkerSizesByZoom();
+        }
+
+        // Update marker sizes based on zoom level
+        function updateMarkerSizesByZoom() {
+            const zoom = map.getZoom();
+            let baseSize;
+
+            // Adjust base size based on zoom level
+            if (zoom <= 8) {
+                baseSize = 12; // Extra small for very far zoom
+            } else if (zoom <= 10) {
+                baseSize = 18; // Very small
+            } else if (zoom <= 11) {
+                baseSize = 25; // Small
+            } else if (zoom <= 12) {
+                baseSize = 32; // Medium
+            } else if (zoom <= 13) {
+                baseSize = 40; // Normal
+            } else {
+                baseSize = 50; // Large for close zoom
+            }
+
+            // Update all markers
+            rainfallStations.forEach(station => {
+                if (markers[station.id]) {
+                    // Check if this is the selected station
+                    const isSelected = selectedStation && selectedStation.id === station.id;
+                    const size = isSelected ? baseSize + 8 : baseSize;
+                    
+                    const newIcon = createWeatherIconWithSize(station.current, size);
+                    markers[station.id].setIcon(newIcon);
+                }
+            });
+        }
+
+        // Get color based on rainfall intensity
+        function getRainfallColor(rainfall) {
+            if (rainfall === 0) return '#95a5a6';      // No rain - gray
+            if (rainfall < 5) return '#3498db';        // Light rain - blue
+            if (rainfall < 10) return '#f1c40f';       // Moderate - yellow
+            if (rainfall < 20) return '#e67e22';       // Heavy - orange
+            return '#e74c3c';                           // Very heavy - red
+        }
+
+        // Get weather icon based on rainfall intensity
+        function getWeatherIcon(rainfall) {
+            if (rainfall === 0) {
+                return 'data/icon/tidak_hujan.png';
+            } else if (rainfall < 5) {
+                return 'data/icon/ringan.png';
+            } else if (rainfall < 10) {
+                return 'data/icon/sedang.png';
+            } else if (rainfall < 20) {
+                return 'data/icon/lebat.png';
+            } else {
+                return 'data/icon/sangat_lebat.png';
+            }
+        }
+
+        // Create custom icon with weather emoji
+        function createWeatherIcon(rainfall) {
+            return createWeatherIconWithSize(rainfall, 40);
+        }
+
+        // Create custom icon with weather emoji and custom size
+        function createWeatherIconWithSize(rainfall, size) {
+            const iconPath = getWeatherIcon(rainfall);
+            
+            return L.divIcon({
+                html: `
+                    <div style="
+                        position: relative;
+                        width: ${size}px;
+                        height: ${size}px;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                    ">
+                        <img src="${iconPath}" style="
+                            width: ${size}px;
+                            height: ${size}px;
+                            object-fit: contain;
+                            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+                        " />
+                    </div>
+                `,
+                className: 'weather-icon-marker',
+                iconSize: [size, size],
+                iconAnchor: [size/2, size/2],
+                popupAnchor: [0, -size/2]
+            });
+        }
+
+        // Get intensity status text and class
+        function getRainfallIntensity(rainfall) {
+            if (rainfall === 0) return { text: 'TIDAK HUJAN', class: 'intensity-none' };
+            if (rainfall < 5) return { text: 'HUJAN RINGAN', class: 'intensity-light' };
+            if (rainfall < 10) return { text: 'HUJAN SEDANG', class: 'intensity-moderate' };
+            if (rainfall < 20) return { text: 'HUJAN LEBAT', class: 'intensity-heavy' };
+            return { text: 'HUJAN SANGAT LEBAT', class: 'intensity-very-heavy' };
+        }
+
+        // Render station list
+        function renderStationList() {
+            const container = document.getElementById('stationList');
+            
+            // Sort stations by rainfall intensity (highest to lowest)
+            const sortedStations = [...rainfallStations].sort((a, b) => b.current - a.current);
+            
+            // Track previous intensity to detect group changes
+            let previousIntensity = null;
+            
+            container.innerHTML = sortedStations.map(station => {
+                const intensity = getRainfallIntensity(station.current);
+                const intensityType = intensity.class.replace('intensity-', '');
+                
+                // Add group-start class for first item in each intensity group
+                const isGroupStart = previousIntensity !== intensityType;
+                const groupStartClass = isGroupStart ? `group-start-${intensityType}` : '';
+                previousIntensity = intensityType;
+                
+                return `
+                    <div class="station-item ${groupStartClass}" onclick="selectStation(${station.id})" data-station="${station.id}" data-intensity="${intensityType}">
+                        <div class="station-header">
+                            <div class="station-name">${station.name}</div>
+                            <div class="station-intensity ${intensity.class}">${intensity.text}</div>
+                        </div>
+                        <div class="station-data">
+                            <span>${station.location}</span>
+                            <span class="rainfall-value">${station.current} mm</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Select a station
+        function selectStation(stationId) {
+            selectedStation = rainfallStations.find(s => s.id === stationId);
+            
+            // Update UI
+            document.querySelectorAll('.station-item').forEach((item, index) => {
+                if (index + 1 === stationId) {
+                    item.classList.add('active');
+                } else {
+                    item.classList.remove('active');
+                }
+            });
+
+            // Update marker sizes based on current zoom and selection
+            updateMarkerSizesByZoom();
+
+            // Center map on selected station
+            map.setView([selectedStation.lat, selectedStation.lon], 13);
+            
+            // Open popup for selected station
+            if (markers[stationId]) {
+                markers[stationId].openPopup();
+            }
+
+            // Render charts
+            renderCharts(selectedStation);
+        }
+
+        // Render all charts for selected station
+        function renderCharts(station) {
+            const container = document.getElementById('chartsContainer');
+            
+            container.innerHTML = `
+                <div class="chart-container">
+                    <div class="chart-title">Curah Hujan Per Jam (24 Jam Terakhir)</div>
+                    <div class="chart-wrapper">
+                        <canvas id="chart24h"></canvas>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <div class="chart-title">Curah Hujan Harian (10 Hari Terakhir)</div>
+                    <div class="chart-wrapper">
+                        <canvas id="chart10d"></canvas>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <div class="chart-title">Curah Hujan Harian (30 Hari Terakhir)</div>
+                    <div class="chart-wrapper">
+                        <canvas id="chart30d"></canvas>
+                    </div>
+                </div>
+            `;
+
+            // Destroy existing charts
+            Object.values(charts).forEach(chart => {
+                if (chart) chart.destroy();
+            });
+
+            // Create new charts
+            create24HourChart(station);
+            create10DayChart(station);
+            create30DayChart(station);
+        }
+
+        // Generate sample hourly data
+        function generateHourlyData(hours) {
+            const data = [];
+            const accumulated = [];
+            let sum = 0;
+            
+            for (let i = 0; i < hours; i++) {
+                // Generate varied rainfall values to show different intensities
+                const rand = Math.random();
+                let value;
+                
+                if (rand < 0.2) {
+                    value = 0; // 20% Tidak hujan
+                } else if (rand < 0.4) {
+                    value = Math.random() * 5; // 20% Ringan (0-5mm)
+                } else if (rand < 0.6) {
+                    value = 5 + Math.random() * 5; // 20% Sedang (5-10mm)
+                } else if (rand < 0.85) {
+                    value = 10 + Math.random() * 10; // 25% Lebat (10-20mm)
+                } else {
+                    value = 20 + Math.random() * 15; // 15% Sangat Lebat (>20mm)
+                }
+                
+                data.push(value);
+                sum += value;
+                accumulated.push(sum);
+            }
+            
+            return { data, accumulated };
+        }
+
+        // Generate sample daily data
+        function generateDailyData(days) {
+            const data = [];
+            const accumulated = [];
+            let sum = 0;
+            
+            for (let i = 0; i < days; i++) {
+                // Generate varied daily rainfall values
+                const rand = Math.random();
+                let value;
+                
+                if (rand < 0.15) {
+                    value = Math.random() * 5; // 15% Tidak hujan (<5mm)
+                } else if (rand < 0.35) {
+                    value = 5 + Math.random() * 15; // 20% Ringan (5-20mm)
+                } else if (rand < 0.6) {
+                    value = 20 + Math.random() * 30; // 25% Sedang (20-50mm)
+                } else if (rand < 0.85) {
+                    value = 50 + Math.random() * 50; // 25% Lebat (50-100mm)
+                } else {
+                    value = 100 + Math.random() * 50; // 15% Sangat Lebat (>100mm)
+                }
+                
+                data.push(value);
+                sum += value;
+                accumulated.push(sum);
+            }
+            
+            return { data, accumulated };
+        }
+
+        // Get color for hourly data (per jam)
+        function getHourlyColor(value) {
+            if (value === 0) return '#95a5a6';      // Tidak Hujan - gray
+            if (value < 5) return '#3498db';        // Hujan Ringan - blue
+            if (value < 10) return '#f1c40f';       // Hujan Sedang - yellow
+            if (value < 20) return '#e67e22';       // Hujan Lebat - orange
+            return '#e74c3c';                        // Hujan Sangat Lebat - red
+        }
+
+        // Get color for daily data (per hari)
+        function getDailyColor(value) {
+            if (value < 5) return '#95a5a6';        // Tidak Hujan - gray
+            if (value < 20) return '#3498db';       // Hujan Ringan - blue
+            if (value < 50) return '#f1c40f';       // Hujan Sedang - yellow
+            if (value < 100) return '#e67e22';      // Hujan Lebat - orange
+            return '#e74c3c';                        // Hujan Sangat Lebat - red
+        }
+
+        // Get background colors array for hourly data
+        function getHourlyBackgroundColors(data) {
+            return data.map(value => getHourlyColor(value));
+        }
+
+        // Get background colors array for daily data
+        function getDailyBackgroundColors(data) {
+            return data.map(value => getDailyColor(value));
+        }
+
+        // Create 24-hour chart
+        function create24HourChart(station) {
+            const ctx = document.getElementById('chart24h');
+            const labels = Array.from({ length: 24 }, (_, i) => {
+                const hour = (new Date().getHours() - 23 + i + 24) % 24;
+                return `${hour.toString().padStart(2, '0')}:00`;
+            });
+            
+            const { data, accumulated } = generateHourlyData(24);
+
+            charts.hourly24 = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            type: 'bar',
+                            label: 'Curah Hujan (mm)',
+                            data: data,
+                            backgroundColor: getHourlyBackgroundColors(data),
+                            borderColor: getHourlyBackgroundColors(data),
+                            borderWidth: 1,
+                            yAxisID: 'y'
+                        },
+                        {
+                            type: 'line',
+                            label: 'Akumulasi (mm)',
+                            data: accumulated,
+                            borderColor: 'rgba(231, 76, 60, 1)',
+                            backgroundColor: 'rgba(231, 76, 60, 0.1)',
+                            borderWidth: 2,
+                            fill: true,
+                            tension: 0.4,
+                            yAxisID: 'y1'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                font: {
+                                    size: 10
+                                },
+                                boxWidth: 15
+                            }
+                        },
+                        title: {
+                            display: true,
+                            text: `${station.name} - ${station.location}`,
+                            font: {
+                                size: 11
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                            title: {
+                                display: true,
+                                text: 'Curah Hujan (mm/jam)',
+                                font: {
+                                    size: 10
+                                }
+                            },
+                            ticks: {
+                                font: {
+                                    size: 9
+                                }
+                            }
+                        },
+                        y1: {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            title: {
+                                display: true,
+                                text: 'Akumulasi (mm)',
+                                font: {
+                                    size: 10
+                                }
+                            },
+                            grid: {
+                                drawOnChartArea: false
+                            },
+                            ticks: {
+                                font: {
+                                    size: 9
+                                }
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                font: {
+                                    size: 9
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Create 10-day chart
+        function create10DayChart(station) {
+            const ctx = document.getElementById('chart10d');
+            const labels = Array.from({ length: 10 }, (_, i) => {
+                const date = new Date();
+                date.setDate(date.getDate() - 9 + i);
+                return date.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' });
+            });
+            
+            const { data, accumulated } = generateDailyData(10);
+
+            charts.daily10 = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            type: 'bar',
+                            label: 'Curah Hujan (mm)',
+                            data: data,
+                            backgroundColor: getDailyBackgroundColors(data),
+                            borderColor: getDailyBackgroundColors(data),
+                            borderWidth: 1,
+                            yAxisID: 'y'
+                        },
+                        {
+                            type: 'line',
+                            label: 'Akumulasi (mm)',
+                            data: accumulated,
+                            borderColor: 'rgba(231, 76, 60, 1)',
+                            backgroundColor: 'rgba(231, 76, 60, 0.1)',
+                            borderWidth: 2,
+                            fill: true,
+                            tension: 0.4,
+                            yAxisID: 'y1'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                font: {
+                                    size: 10
+                                },
+                                boxWidth: 15
+                            }
+                        },
+                        title: {
+                            display: true,
+                            text: `${station.name} - ${station.location}`,
+                            font: {
+                                size: 11
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                            title: {
+                                display: true,
+                                text: 'Curah Hujan (mm/hari)',
+                                font: {
+                                    size: 10
+                                }
+                            },
+                            ticks: {
+                                font: {
+                                    size: 9
+                                }
+                            }
+                        },
+                        y1: {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            title: {
+                                display: true,
+                                text: 'Akumulasi (mm)',
+                                font: {
+                                    size: 10
+                                }
+                            },
+                            grid: {
+                                drawOnChartArea: false
+                            },
+                            ticks: {
+                                font: {
+                                    size: 9
+                                }
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                font: {
+                                    size: 9
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Create 30-day chart
+        function create30DayChart(station) {
+            const ctx = document.getElementById('chart30d');
+            const labels = Array.from({ length: 30 }, (_, i) => {
+                const date = new Date();
+                date.setDate(date.getDate() - 29 + i);
+                return date.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' });
+            });
+            
+            const { data, accumulated } = generateDailyData(30);
+
+            charts.daily30 = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            type: 'bar',
+                            label: 'Curah Hujan (mm)',
+                            data: data,
+                            backgroundColor: getDailyBackgroundColors(data),
+                            borderColor: getDailyBackgroundColors(data),
+                            borderWidth: 1,
+                            yAxisID: 'y'
+                        },
+                        {
+                            type: 'line',
+                            label: 'Akumulasi (mm)',
+                            data: accumulated,
+                            borderColor: 'rgba(231, 76, 60, 1)',
+                            backgroundColor: 'rgba(231, 76, 60, 0.1)',
+                            borderWidth: 2,
+                            fill: true,
+                            tension: 0.4,
+                            yAxisID: 'y1'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                font: {
+                                    size: 10
+                                },
+                                boxWidth: 15
+                            }
+                        },
+                        title: {
+                            display: true,
+                            text: `${station.name} - ${station.location}`,
+                            font: {
+                                size: 11
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                            title: {
+                                display: true,
+                                text: 'Curah Hujan (mm/hari)',
+                                font: {
+                                    size: 10
+                                }
+                            },
+                            ticks: {
+                                font: {
+                                    size: 9
+                                }
+                            }
+                        },
+                        y1: {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            title: {
+                                display: true,
+                                text: 'Akumulasi (mm)',
+                                font: {
+                                    size: 10
+                                }
+                            },
+                            grid: {
+                                drawOnChartArea: false
+                            },
+                            ticks: {
+                                font: {
+                                    size: 9
+                                }
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                maxRotation: 45,
+                                minRotation: 45,
+                                font: {
+                                    size: 8
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Interpolation functions
+        function getHistoricalRainfallData(station, timeFilter) {
+            // Simulate historical data based on current rainfall
+            // In real application, this would fetch from API/database
+            const hoursBack = {
+                '1h': 1,
+                '2h': 2,
+                '6h': 6,
+                '24h': 24,
+                '1d': 24,
+                '2d': 48,
+                '3d': 72
+            };
+            
+            const hours = hoursBack[timeFilter] || 1;
+            const baseRainfall = station.current;
+            
+            // Generate simulated accumulated rainfall for the period
+            let accumulated = 0;
+            for (let i = 0; i < hours; i++) {
+                accumulated += baseRainfall * (0.5 + Math.random() * 0.5);
+            }
+            
+            return accumulated / hours; // Return average rainfall for the period
+        }
+
+        // Inverse Distance Weighting (IDW) interpolation
+        function interpolateRainfall(lat, lon, stations, timeFilter, power = 2) {
+            let numerator = 0;
+            let denominator = 0;
+            
+            stations.forEach(station => {
+                const rainfall = getHistoricalRainfallData(station, timeFilter);
+                const dx = (lon - station.lon) * 111.32; // Convert to km (approximate)
+                const dy = (lat - station.lat) * 110.54; // Convert to km (approximate)
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                // If point is very close to station, return station value
+                if (distance < 0.01) { // Less than 10 meters
+                    return rainfall;
+                }
+                
+                // IDW formula: weight = 1/distance^power
+                const weight = 1 / Math.pow(distance, power);
+                numerator += weight * rainfall;
+                denominator += weight;
+            });
+            
+            return denominator > 0 ? numerator / denominator : 0;
+        }
+
+        // Check if point is inside polygon using ray casting algorithm
+        function isPointInPolygon(lat, lon, polygon) {
+            let inside = false;
+            for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+                const xi = polygon[i][0], yi = polygon[i][1];
+                const xj = polygon[j][0], yj = polygon[j][1];
+                
+                const intersect = ((yi > lat) !== (yj > lat))
+                    && (lon < (xj - xi) * (lat - yi) / (yj - yi) + xi);
+                if (intersect) inside = !inside;
+            }
+            return inside;
+        }
+
+        // Check if point is inside DAS boundary (supports MultiPolygon)
+        function isPointInDASBoundary(lat, lon) {
+            if (!dasBoundary || !dasBoundary.features) return true; // If no boundary, show all
+            
+            for (let feature of dasBoundary.features) {
+                const geom = feature.geometry;
+                
+                if (geom.type === 'Polygon') {
+                    // Check outer ring (first coordinate array)
+                    const outerRing = geom.coordinates[0];
+                    if (isPointInPolygon(lat, lon, outerRing)) {
+                        return true;
+                    }
+                } else if (geom.type === 'MultiPolygon') {
+                    // Check all polygons in MultiPolygon
+                    for (let polygon of geom.coordinates) {
+                        const outerRing = polygon[0];
+                        if (isPointInPolygon(lat, lon, outerRing)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            
+            return false;
+        }
+
+        // Create interpolation layer with IDW
+        function createInterpolationLayer(timeFilter) {
+            const bounds = map.getBounds();
+            const resolution = 100; // Grid resolution - increased for smoother interpolation
+            
+            const latStep = (bounds.getNorth() - bounds.getSouth()) / resolution;
+            const lonStep = (bounds.getEast() - bounds.getWest()) / resolution;
+            
+            const canvas = document.createElement('canvas');
+            canvas.width = resolution;
+            canvas.height = resolution;
+            const ctx = canvas.getContext('2d');
+            
+            // Create image data
+            const imageData = ctx.createImageData(resolution, resolution);
+            
+            for (let y = 0; y < resolution; y++) {
+                for (let x = 0; x < resolution; x++) {
+                    const lat = bounds.getSouth() + (resolution - y) * latStep;
+                    const lon = bounds.getWest() + x * lonStep;
+                    
+                    // Check if point is inside DAS boundary
+                    const isInside = isPointInDASBoundary(lat, lon);
+                    
+                    let color;
+                    if (isInside) {
+                        // IDW interpolation with power = 2
+                        const rainfall = interpolateRainfall(lat, lon, rainfallStations, timeFilter, 2);
+                        color = getRainfallColorRGBA(rainfall);
+                    } else {
+                        // Outside boundary - transparent
+                        color = { r: 0, g: 0, b: 0, a: 0 };
+                    }
+                    
+                    const idx = (y * resolution + x) * 4;
+                    imageData.data[idx] = color.r;
+                    imageData.data[idx + 1] = color.g;
+                    imageData.data[idx + 2] = color.b;
+                    imageData.data[idx + 3] = color.a;
+                }
+            }
+            
+            ctx.putImageData(imageData, 0, 0);
+            
+            return L.imageOverlay(canvas.toDataURL(), bounds, {
+                opacity: 0.85, // Increased for maximum visibility
+                interactive: false
+            });
+        }
+
+        // Get RGBA color for rainfall value
+        function getRainfallColorRGBA(rainfall) {
+            let r, g, b;
+            
+            if (rainfall === 0) {
+                return { r: 149, g: 165, b: 166, a: 0 }; // Transparent for no rain
+            } else if (rainfall < 5) {
+                // Blue for light rain - sangat jelas
+                return { r: 52, g: 152, b: 219, a: 240 };
+            } else if (rainfall < 10) {
+                // Yellow for moderate rain - sangat jelas
+                return { r: 241, g: 196, b: 15, a: 250 };
+            } else if (rainfall < 20) {
+                // Orange for heavy rain - sangat jelas
+                return { r: 230, g: 126, b: 34, a: 255 };
+            } else {
+                // Red for very heavy rain - maksimal opacity
+                return { r: 231, g: 76, b: 60, a: 255 };
+            }
+        }
+
+        // Update interpolation layer
+        function updateInterpolation(timeFilter) {
+            currentTimeFilter = timeFilter;
+            
+            // Update status
+            document.getElementById('interpolation-status').textContent = 'Memproses...';
+            
+            // Remove existing interpolation layer
+            if (interpolationLayer) {
+                map.removeLayer(interpolationLayer);
+            }
+            
+            // Create new interpolation layer
+            setTimeout(() => {
+                interpolationLayer = createInterpolationLayer(timeFilter);
+                interpolationLayer.addTo(map);
+                
+                // Update status
+                const filterLabels = {
+                    '1h': '1 Jam Terakhir',
+                    '2h': '2 Jam Terakhir',
+                    '6h': '6 Jam Terakhir',
+                    '24h': '24 Jam Terakhir',
+                    '1d': '1 Hari Yang Lalu',
+                    '2d': '2 Hari Yang Lalu',
+                    '3d': '3 Hari Yang Lalu'
+                };
+                document.getElementById('interpolation-status').textContent = filterLabels[timeFilter];
+            }, 100);
+        }
+
+        // Add event listeners for filter buttons
+        function initInterpolationControls() {
+            const buttons = document.querySelectorAll('.time-filter-btn');
+            
+            buttons.forEach(button => {
+                button.addEventListener('click', function() {
+                    // Remove active class from all buttons
+                    buttons.forEach(btn => btn.classList.remove('active'));
+                    
+                    // Add active class to clicked button
+                    this.classList.add('active');
+                    
+                    // Get filter value
+                    const filter = this.getAttribute('data-filter');
+                    
+                    // Update interpolation
+                    updateInterpolation(filter);
+                });
+            });
+            
+            // Initialize with default filter (1h)
+            updateInterpolation('1h');
+        }
+
+        // Slide buttons functionality
+        let currentSlidePosition = 0;
+        const slideStep = 200; // pixels to slide per click
+
+        function slideButtons(direction) {
+            const container = document.getElementById('filter-buttons');
+            const wrapper = container.parentElement;
+            const maxScroll = container.scrollWidth - wrapper.clientWidth;
+            
+            if (direction === 'left') {
+                currentSlidePosition = Math.max(0, currentSlidePosition - slideStep);
+            } else if (direction === 'right') {
+                currentSlidePosition = Math.min(maxScroll, currentSlidePosition + slideStep);
+            }
+            
+            container.style.transform = `translateX(-${currentSlidePosition}px)`;
+            
+            // Update button states
+            updateSlideButtonStates(maxScroll);
+        }
+
+        function updateSlideButtonStates(maxScroll) {
+            const leftBtn = document.getElementById('slide-left');
+            const rightBtn = document.getElementById('slide-right');
+            
+            // Disable left button if at the start
+            leftBtn.disabled = currentSlidePosition <= 0;
+            
+            // Disable right button if at the end
+            rightBtn.disabled = currentSlidePosition >= maxScroll;
+        }
+
+        // Toggle all legends visibility (combined single panel)
+        function toggleAllLegends() {
+            const combinedLegends = document.getElementById('combined-legends');
+            const toggleBtn = document.getElementById('legends-toggle-btn');
+            
+            // Toggle combined legends panel
+            combinedLegends.classList.toggle('hidden');
+            toggleBtn.classList.toggle('hidden');
+        }
+
+        // Toggle isohyet layer visibility
+        function toggleIsohyet() {
+            const toggleBtn = document.getElementById('isohyet-toggle');
+            const toggleIcon = document.getElementById('toggle-icon');
+            
+            isohyetVisible = !isohyetVisible;
+            
+            if (isohyetVisible) {
+                // Show isohyet layer
+                if (interpolationLayer) {
+                    map.addLayer(interpolationLayer);
+                }
+                toggleBtn.classList.remove('isohyet-hidden');
+                toggleIcon.textContent = '👁️'; // Eye open
+                
+                // Show combined legends
+                const combinedLegends = document.getElementById('combined-legends');
+                const showBtn = document.getElementById('legends-toggle-btn');
+                combinedLegends.classList.remove('hidden');
+                showBtn.classList.add('hidden');
+            } else {
+                // Hide isohyet layer
+                if (interpolationLayer) {
+                    map.removeLayer(interpolationLayer);
+                }
+                toggleBtn.classList.add('isohyet-hidden');
+                toggleIcon.textContent = '🚫'; // No entry / hidden
+                
+                // Hide combined legends
+                const combinedLegends = document.getElementById('combined-legends');
+                const showBtn = document.getElementById('legends-toggle-btn');
+                combinedLegends.classList.add('hidden');
+                showBtn.classList.remove('hidden');
+            }
+        }
+
+        // Initialize slide buttons on load
+        function initSlideButtons() {
+            const container = document.getElementById('filter-buttons');
+            const wrapper = container.parentElement;
+            const maxScroll = container.scrollWidth - wrapper.clientWidth;
+            
+            // Initial button state
+            updateSlideButtonStates(maxScroll);
+            
+            // Update on window resize
+            window.addEventListener('resize', () => {
+                const newMaxScroll = container.scrollWidth - wrapper.clientWidth;
+                currentSlidePosition = Math.min(currentSlidePosition, newMaxScroll);
+                container.style.transform = `translateX(-${currentSlidePosition}px)`;
+                updateSlideButtonStates(newMaxScroll);
+            });
+        }
+
+        // Initialize on page load
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+{
+  "mode": "nearcast",
+  "bounds": {
+    "north": -0.789107298859269,
+    "south": -1.1161577474773121,
+    "east": 116.9541740876315,
+    "west": 116.51591625283287
+  },
+  "generated": "2025-11-04T11:29:05.362455",
+  "files": [
+    {
+      "timestamp": "2025-11-04_20:00",
+      "filename": "rainfall_nearcast_2025-11-04_20-00.png",
+      "index": 0
+    },
+    {
+      "timestamp": "2025-11-04_23:00",
+      "filename": "rainfall_nearcast_2025-11-04_23-00.png",
+      "index": 1
+    },
+    {
+      "timestamp": "2025-11-05_02:00",
+      "filename": "rainfall_nearcast_2025-11-05_02-00.png",
+      "index": 2
+    },
+    {
+      "timestamp": "2025-11-05_05:00",
+      "filename": "rainfall_nearcast_2025-11-05_05-00.png",
+      "index": 3
+    },
+    {
+      "timestamp": "2025-11-05_08:00",
+      "filename": "rainfall_nearcast_2025-11-05_08-00.png",
+      "index": 4
+    },
+    {
+      "timestamp": "2025-11-05_11:00",
+      "filename": "rainfall_nearcast_2025-11-05_11-00.png",
+      "index": 5
+    },
+    {
+      "timestamp": "2025-11-05_14:00",
+      "filename": "rainfall_nearcast_2025-11-05_14-00.png",
+      "index": 6
+    }
+  ]
+}

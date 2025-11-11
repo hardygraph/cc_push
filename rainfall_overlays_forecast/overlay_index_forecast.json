@@ -1,0 +1,27 @@
+{
+  "mode": "forecast",
+  "bounds": {
+    "north": -0.789107298859269,
+    "south": -1.1161577474773121,
+    "east": 116.9541740876315,
+    "west": 116.51591625283287
+  },
+  "generated": "2025-11-04T11:29:32.800649",
+  "files": [
+    {
+      "timestamp": "2025-11-05",
+      "filename": "rainfall_forecast_2025-11-05.png",
+      "index": 0
+    },
+    {
+      "timestamp": "2025-11-06",
+      "filename": "rainfall_forecast_2025-11-06.png",
+      "index": 1
+    },
+    {
+      "timestamp": "2025-11-07",
+      "filename": "rainfall_forecast_2025-11-07.png",
+      "index": 2
+    }
+  ]
+}

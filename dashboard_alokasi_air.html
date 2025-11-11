@@ -1,0 +1,4088 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Alokasi Air Waduk</title>
+    
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Chart.js Annotation Plugin -->
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@2.2.1/dist/chartjs-plugin-annotation.min.js"></script>
+    
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0891b2 0%, #0e7490 100%);
+            overflow-x: hidden;
+        }
+
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, #0369a1 0%, #0c4a6e 100%);
+            color: white;
+            padding: 15px 20px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            position: relative;
+            z-index: 1000;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 5px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .header .subtitle {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+
+
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 8px 15px;
+            border-radius: 8px;
+            margin-top: 10px;
+            font-size: 14px;
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .status-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        .status-indicator.normal { background: #22c55e; }
+        .status-indicator.siaga { background: #eab308; }
+        .status-indicator.waspada { background: #f97316; }
+        .status-indicator.bahaya { background: #ef4444; }
+
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+            50% {
+                opacity: 0.7;
+                transform: scale(1.2);
+            }
+        }
+
+        /* Main Container */
+        .main-container {
+            display: grid;
+            grid-template-columns: 450px 1fr 400px 450px;
+            gap: 15px;
+            padding: 15px;
+            height: calc(100vh - 120px);
+        }
+
+        /* Left Panel - Data & Control */
+        .left-panel {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+            overflow-y: auto;
+            padding: 15px;
+        }
+
+        /* Center Panel - Map */
+        .center-panel {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Right Panel - Chart & Info */
+        .right-panel {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+            overflow-y: auto;
+            padding: 15px;
+        }
+
+        /* Far Right Panel - Station Data */
+        .far-right-panel {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+            overflow-y: auto;
+            padding: 18px;
+        }
+
+        .panel-section {
+            margin-bottom: 20px;
+        }
+
+        .panel-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: #1e293b;
+            margin-bottom: 16px;
+            padding: 12px 14px;
+            background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+            border-radius: 10px;
+            border-left: 5px solid #0891b2;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.08);
+        }
+
+        .panel-title i {
+            font-size: 20px;
+            color: #0891b2;
+            filter: drop-shadow(0 2px 3px rgba(8, 145, 178, 0.4));
+        }
+
+        .data-card {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            border-left: 4px solid #0891b2;
+            transition: all 0.3s;
+        }
+
+        .data-card:hover {
+            background: #e9ecef;
+            transform: translateX(5px);
+        }
+
+        .data-card.bahaya {
+            border-left-color: #ef4444;
+        }
+        .data-card.waspada {
+            border-left-color: #f97316;
+        }
+        .data-card.siaga {
+            border-left-color: #eab308;
+        }
+
+        .data-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .data-label {
+            font-size: 13px;
+            font-weight: bold;
+            color: #1e3c72;
+        }
+
+        .data-value {
+            font-size: 18px;
+            font-weight: bold;
+            color: #0891b2;
+            margin: 5px 0;
+        }
+
+        .data-status {
+            font-size: 13px;
+            opacity: 0.8;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .map-container {
+            width: 100%;
+            height: 100%;
+            min-height: 500px;
+            border-radius: 0 0 8px 8px;
+            overflow: hidden;
+        }
+
+        .map-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 15px;
+            background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+            border-radius: 8px 8px 0 0;
+            margin-bottom: 0;
+            border-bottom: 2px solid #dee2e6;
+        }
+
+        .map-header h6 {
+            color: #495057;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .map-header .btn {
+            font-size: 0.8rem;
+            padding: 4px 8px;
+            border-radius: 5px;
+            transition: all 0.3s ease;
+        }
+
+        .map-header .btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 2px 5px rgba(0,123,255,0.3);
+        }
+
+        .chart-container {
+            position: relative;
+            height: 400px;
+            width: 100%;
+            margin-bottom: 15px;
+        }
+
+        .climate-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+
+        .climate-item {
+            background: #f8f9fa;
+            border-radius: 6px;
+            padding: 10px;
+            text-align: center;
+            border: 1px solid #dee2e6;
+        }
+
+        .climate-value {
+            font-size: 16px;
+            font-weight: bold;
+            color: #0891b2;
+            margin-bottom: 5px;
+        }
+
+        .climate-label {
+            font-size: 13px;
+            color: #666;
+        }
+
+        .water-quality-list {
+            margin-bottom: 15px;
+        }
+
+        .water-quality-item {
+            background: #f8f9fa;
+            border-radius: 6px;
+            padding: 10px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-left: 3px solid #0891b2;
+        }
+
+        .quality-label {
+            font-size: 13px;
+            font-weight: bold;
+            color: #1e3c72;
+        }
+
+        .quality-value {
+            font-size: 14px;
+            color: #0891b2;
+        }
+
+        .facility-info {
+            background: linear-gradient(135deg, #0891b2 0%, #0e7490 100%);
+            color: white;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+
+        .facility-name {
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .facility-detail {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .update-time {
+            text-align: center;
+            font-size: 13px;
+            color: #666;
+            margin-top: 15px;
+            padding: 8px;
+            background: #f8f9fa;
+            border-radius: 6px;
+        }
+
+        /* Facilities List Styles */
+        .facilities-list {
+            max-height: calc(100vh - 300px);
+            overflow-y: auto;
+        }
+
+        .facilities-list::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .facilities-list::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 3px;
+        }
+
+        .facilities-list::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 3px;
+        }
+
+        .facilities-list::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+
+        .facility-list-item {
+            margin-bottom: 8px;
+            padding: 12px;
+            background: white;
+            border-radius: 6px;
+            border-left: 3px solid #cbd5e1;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+
+        .facility-list-item:hover {
+            background: #f8fafc;
+            border-left-width: 4px;
+        }
+
+        .facility-list-item.active {
+            background: #ecfeff;
+            border-left-color: #0891b2;
+            border-left-width: 4px;
+        }
+
+        /* Status Indicators */
+        .facility-list-item.status-normal {
+            border-left-color: #22c55e;
+        }
+
+        .facility-list-item.status-low {
+            border-left-color: #eab308;
+        }
+
+        .facility-list-item.status-high {
+            border-left-color: #f97316;
+        }
+
+        .facility-list-item.status-critical {
+            border-left-color: #ef4444;
+        }
+
+        .facility-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .facility-list-name {
+            font-weight: 600;
+            font-size: 13px;
+            color: #1e293b;
+            flex: 1;
+        }
+
+        .facility-status {
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 9px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        .facility-status.status-normal {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .facility-status.status-low {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .facility-status.status-high {
+            background: #fed7aa;
+            color: #c2410c;
+        }
+
+        .facility-status.status-critical {
+            background: #fecaca;
+            color: #991b1b;
+        }
+
+        .facility-data {
+            display: flex;
+            justify-content: space-between;
+            gap: 6px;
+            font-size: 11px;
+            color: #64748b;
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px solid #f1f5f9;
+        }
+
+        .facility-data-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            padding: 4px 6px;
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            border-radius: 6px;
+            flex: 1;
+            min-width: 0;
+            transition: all 0.2s ease;
+        }
+
+        .facility-data-item:hover {
+            background: linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 100%);
+            transform: translateY(-1px);
+        }
+
+        .facility-data-label {
+            font-size: 8px;
+            color: #94a3b8;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            white-space: nowrap;
+        }
+
+        .facility-data-value {
+            font-size: 11px;
+            font-weight: 700;
+            color: #1e293b;
+            text-align: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            width: 100%;
+        }
+
+        .facility-data-value.positive {
+            color: #16a34a;
+        }
+
+        .facility-data-value.negative {
+            color: #dc2626;
+        }
+
+        .facility-data-value.neutral {
+            color: #0891b2;
+        }
+
+        /* Special styling for balance item */
+        .facility-data-item:last-child {
+            border: 1px solid #e2e8f0;
+        }
+
+        .facility-data-item:last-child .facility-data-value.positive {
+            background: linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%);
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+
+        .facility-data-item:last-child .facility-data-value.negative {
+            background: linear-gradient(135deg, #fecaca 0%, #fca5a5 100%);
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+
+        .facility-data-item:last-child .facility-data-value.neutral {
+            background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%);
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+
+        .facility-type-separator {
+            margin: 16px 0 8px 0;
+            padding: 6px 0;
+            font-weight: 600;
+            color: #64748b;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .facility-type-separator:first-child {
+            margin-top: 0;
+        }
+
+        /* Compact Data Grid */
+        .compact-data-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .compact-data-item {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 12px;
+            text-align: center;
+            border-left: 4px solid #0891b2;
+            transition: all 0.3s;
+        }
+
+        .compact-data-item:hover {
+            background: #e9ecef;
+            transform: translateY(-2px);
+        }
+
+        .compact-label {
+            font-size: 11px;
+            color: #666;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        .compact-value {
+            font-size: 16px;
+            font-weight: bold;
+            color: #0891b2;
+            margin-bottom: 5px;
+        }
+
+        .compact-status {
+            font-size: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+        }
+
+        .compact-capacity {
+            font-size: 11px;
+            color: #666;
+            font-weight: bold;
+        }
+
+        .compact-unit {
+            font-size: 10px;
+            color: #666;
+            font-style: italic;
+        }
+
+        /* Enhanced Data Display Styles */
+        .live-indicator {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            margin-left: auto;
+        }
+
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            background: #ef4444;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        .live-text {
+            font-size: 10px;
+            color: #ef4444;
+            font-weight: bold;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        .enhanced-data-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 4px;
+            margin-bottom: 10px;
+        }
+
+        .enhanced-data-card {
+            background: white;
+            border-radius: 4px;
+            padding: 0;
+            border: 1px solid #e2e8f0;
+            transition: all 0.15s ease;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            box-shadow: none;
+            overflow: hidden;
+        }
+
+        .enhanced-data-card.primary .card-header {
+            background: #eff6ff;
+            border-bottom-color: #3b82f6;
+        }
+
+        .enhanced-data-card.primary .card-icon {
+            color: #3b82f6;
+        }
+
+        .enhanced-data-card.success .card-header {
+            background: #f0fdf4;
+            border-bottom-color: #10b981;
+        }
+
+        .enhanced-data-card.success .card-icon {
+            color: #10b981;
+        }
+
+        .enhanced-data-card.warning .card-header {
+            background: #fffbeb;
+            border-bottom-color: #f59e0b;
+        }
+
+        .enhanced-data-card.warning .card-icon {
+            color: #f59e0b;
+        }
+
+        .enhanced-data-card.accent .card-header {
+            background: #faf5ff;
+            border-bottom-color: #8b5cf6;
+        }
+
+        .enhanced-data-card.accent .card-icon {
+            color: #8b5cf6;
+        }
+
+        .enhanced-data-card.info .card-header {
+            background: #ecfeff;
+            border-bottom-color: #06b6d4;
+        }
+
+        .enhanced-data-card.info .card-icon {
+            color: #06b6d4;
+        }
+
+        .enhanced-data-card:hover {
+            box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 4px 8px;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+            min-height: 22px;
+        }
+
+        .card-header-title {
+            font-size: 8px;
+            font-weight: 600;
+            color: #475569;
+            text-transform: uppercase;
+            letter-spacing: 0.2px;
+        }
+
+        .card-icon {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 14px;
+            height: 14px;
+            font-size: 8px;
+            color: #64748b;
+        }
+
+        .card-body {
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            flex: 1;
+        }
+
+        .enhanced-data-card.primary .card-icon {
+            background: linear-gradient(135deg, #3b82f6, #06b6d4);
+        }
+
+        .enhanced-data-card.success .card-icon {
+            background: linear-gradient(135deg, #10b981, #34d399);
+        }
+
+        .enhanced-data-card.warning .card-icon {
+            background: linear-gradient(135deg, #f59e0b, #fbbf24);
+        }
+
+        .enhanced-data-card.accent .card-icon {
+            background: linear-gradient(135deg, #8b5cf6, #a78bfa);
+        }
+
+        .enhanced-data-card.info .card-icon {
+            background: linear-gradient(135deg, #06b6d4, #0891b2);
+        }
+
+        .card-info {
+            flex: 1;
+        }
+
+        .card-label {
+            display: none;
+        }
+
+        .card-sublabel {
+            display: block;
+            font-size: 7px;
+            color: #94a3b8;
+            font-weight: 400;
+            line-height: 1.1;
+            margin-bottom: 3px;
+        }
+        
+        .card-info {
+            display: block;
+        }
+
+        .trend-indicator {
+            display: none;
+        }
+
+        .trend-indicator.up {
+            display: none;
+        }
+
+        .trend-indicator.down {
+            display: none;
+        }
+
+        .balance-badge {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 7px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .balance-badge.deficit {
+            background: #fecaca;
+            color: #991b1b;
+        }
+
+        #balanceStatusCard .card-value {
+            color: #16a34a;
+        }
+
+        #balanceStatusCard.deficit .card-value {
+            color: #dc2626;
+        }
+
+        #balanceStatusCard::before {
+            background: #16a34a;
+        }
+
+        #balanceStatusCard.deficit::before {
+            background: #dc2626;
+        }
+
+        .card-value {
+            font-size: 18px;
+            font-weight: 700;
+            color: #0f172a;
+            line-height: 1;
+            margin: 0 0 2px 0;
+        }
+
+        .card-progress {
+            margin-top: auto;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 5px;
+            background: #f1f5f9;
+            border-radius: 3px;
+            overflow: hidden;
+            margin-bottom: 3px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #0891b2, #06b6d4);
+            border-radius: 3px;
+            transition: width 0.8s ease;
+        }
+
+        .progress-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 8px;
+            color: #94a3b8;
+        }
+
+        .card-metric {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            font-size: 7px;
+            color: #64748b;
+            margin-top: auto;
+            padding-top: 3px;
+            border-top: 1px solid #f1f5f9;
+        }
+
+        .card-metric i {
+            font-size: 7px;
+            color: #94a3b8;
+        }
+
+        .volume-gauge {
+            width: 30px;
+            height: 40px;
+            background: #e2e8f0;
+            border-radius: 15px;
+            margin: 0 auto;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            align-items: end;
+            justify-content: center;
+        }
+
+        .gauge-fill {
+            width: 100%;
+            background: linear-gradient(0deg, #8b5cf6, #a78bfa);
+            border-radius: 0 0 15px 15px;
+            transition: height 0.8s ease;
+            position: absolute;
+            bottom: 0;
+        }
+
+        .gauge-label {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 7px;
+            font-weight: bold;
+            color: #fff;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+            z-index: 1;
+        }
+
+        .flow-animation {
+            display: none;
+        }
+
+        .flow-dot {
+            display: none;
+        }
+
+        .flow-animation.inflow .flow-dot {
+            display: none;
+        }
+
+        .flow-animation.outflow .flow-dot {
+            display: none;
+        }
+
+        .flow-summary {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 6px;
+        }
+
+        .flow-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex: 1;
+        }
+
+        .flow-arrow {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+        }
+
+        .flow-arrow.in {
+            background: linear-gradient(135deg, #10b981, #34d399);
+            color: white;
+        }
+
+        .flow-arrow.out {
+            background: linear-gradient(135deg, #f59e0b, #fbbf24);
+            color: white;
+        }
+
+        .flow-info {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .flow-label {
+            font-size: 9px;
+            color: #64748b;
+            font-weight: 600;
+        }
+
+        .flow-value {
+            font-size: 12px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        .flow-balance-visual {
+            flex: 2;
+            text-align: center;
+        }
+
+        .balance-bar {
+            width: 100%;
+            height: 8px;
+            background: #e2e8f0;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 3px;
+            position: relative;
+        }
+
+        .balance-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #10b981, #34d399);
+            border-radius: 4px;
+            transition: width 0.8s ease;
+            width: 65%;
+        }
+
+        .balance-text {
+            font-size: 10px;
+            font-weight: 600;
+            color: #10b981;
+        }
+
+        .balance-indicator {
+            background: #dcfce7;
+            color: #16a34a;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 8px;
+            font-weight: bold;
+        }
+
+        .balance-status.DEFICIT {
+            background: #fef2f2;
+            color: #dc2626;
+        }
+
+        /* Recommendation System */
+        .recommendation-container {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 15px;
+        }
+
+        .recommendation-options {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .recommendation-option {
+            position: relative;
+        }
+
+        .recommendation-option input[type="radio"] {
+            display: none;
+        }
+
+        .recommendation-option label {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            background: white;
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .recommendation-option label:hover {
+            border-color: #0891b2;
+            background: #eff6ff;
+        }
+
+        .recommendation-option input[type="radio"]:checked + label {
+            border-color: #0891b2;
+            background: linear-gradient(135deg, #0891b2 0%, #0e7490 100%);
+            color: white;
+            position: relative;
+        }
+        
+        .recommendation-option input[type="radio"]:checked + label::after {
+            content: 'AUTO';
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            background: rgba(255, 255, 255, 0.3);
+            color: white;
+            font-size: 8px;
+            font-weight: bold;
+            padding: 2px 6px;
+            border-radius: 3px;
+            letter-spacing: 0.5px;
+        }
+
+        .recommendation-option label i {
+            font-size: 18px;
+            width: 20px;
+            text-align: center;
+        }
+
+        .recommendation-option label span {
+            font-weight: bold;
+            font-size: 13px;
+        }
+
+        .recommendation-option label small {
+            font-size: 11px;
+            opacity: 0.8;
+            margin-left: auto;
+        }
+
+        .recommendation-details {
+            border-top: 1px solid #dee2e6;
+            padding-top: 15px;
+        }
+
+        .recommendation-info {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px;
+            background: #e0f2fe;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            font-size: 12px;
+            color: #0891b2;
+        }
+
+        .recommendation-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn-recommendation {
+            flex: 1;
+            padding: 10px;
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 12px;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .btn-recommendation:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.4);
+        }
+
+        .btn-send {
+            flex: 1;
+            padding: 10px;
+            background: linear-gradient(135deg, #0891b2 0%, #0e7490 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 12px;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .btn-send:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(8, 145, 178, 0.4);
+        }
+
+        .btn-send:disabled {
+            background: #9ca3af;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .recommendation-option[data-action="release"] input:checked + label {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+        }
+
+        .recommendation-option[data-action="add"] input:checked + label {
+            background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+        }
+
+        .recommendation-option[data-action="hold"] input:checked + label {
+            background: linear-gradient(135deg, #eab308 0%, #ca8a04 100%);
+        }
+
+        /* Station List Styles */
+        .station-card {
+            background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+            border-radius: 10px;
+            padding: 16px;
+            margin-bottom: 16px;
+            border: 2px solid #e2e8f0;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.08);
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .station-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 5px;
+            height: 100%;
+            background: linear-gradient(180deg, #0891b2 0%, #06b6d4 100%);
+            transition: width 0.3s;
+        }
+
+        .station-card:hover {
+            box-shadow: 0 6px 16px rgba(8, 145, 178, 0.2);
+            transform: translateX(3px);
+            border-color: #cbd5e1;
+        }
+
+        .station-card:hover::before {
+            width: 8px;
+        }
+
+        .station-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 14px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+
+        .station-name {
+            font-weight: 700;
+            font-size: 12px;
+            color: #1e293b;
+            line-height: 1.4;
+            flex: 1;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .station-name .station-icon {
+            font-size: 18px;
+            filter: drop-shadow(0 2px 3px rgba(0,0,0,0.15));
+        }
+
+        .station-status {
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 9px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            background: linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%);
+            color: #166534;
+            box-shadow: 0 2px 4px rgba(22, 101, 52, 0.15);
+            display: flex;
+            align-items: center;
+            gap: 3px;
+        }
+
+        .station-status::before {
+            content: '●';
+            color: #22c55e;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .station-data-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .station-data-grid.climate-grid {
+            grid-template-columns: 1fr 1fr;
+        }
+        
+        .station-data-grid.water-quality-grid {
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .station-data-item {
+            background: #ffffff;
+            padding: 10px 8px;
+            border-radius: 8px;
+            border: 2px solid #e2e8f0;
+            transition: all 0.2s;
+            position: relative;
+            overflow: hidden;
+            min-height: 60px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .station-data-item::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: linear-gradient(90deg, transparent 0%, var(--item-color, #0891b2) 50%, transparent 100%);
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .station-data-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(8, 145, 178, 0.2);
+            border-color: var(--item-color, #0891b2);
+        }
+
+        .station-data-item:hover::before {
+            opacity: 1;
+        }
+
+        .station-data-value {
+            font-weight: 700;
+            font-size: 15px;
+            color: var(--item-color, #0891b2);
+            margin-bottom: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.08);
+        }
+
+        .station-data-label {
+            font-size: 9px;
+            color: #64748b;
+            line-height: 1.3;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            text-align: center;
+        }
+
+        .station-data-icon {
+            font-size: 14px;
+            opacity: 0.9;
+            filter: drop-shadow(0 1px 2px rgba(0,0,0,0.1));
+        }
+
+        /* Climate card specific styling */
+        .climate-card::before {
+            background: linear-gradient(180deg, #f59e0b 0%, #fbbf24 100%);
+        }
+
+        .climate-card .station-name {
+            color: #92400e;
+        }
+
+        /* Water quality card specific styling */
+        .water-quality-card::before {
+            background: linear-gradient(180deg, #22c55e 0%, #4ade80 100%);
+        }
+
+        .water-quality-card .station-name {
+            color: #14532d;
+        }
+
+        /* Parameter color coding */
+        .param-temp { --item-color: #ef4444; }
+        .param-humidity { --item-color: #3b82f6; }
+        .param-rain { --item-color: #8b5cf6; }
+        .param-wind { --item-color: #06b6d4; }
+        .param-pressure { --item-color: #6366f1; }
+        .param-radiation { --item-color: #f59e0b; }
+        .param-evap { --item-color: #14b8a6; }
+        .param-sun { --item-color: #fbbf24; }
+        .param-ph { --item-color: #8b5cf6; }
+        .param-do { --item-color: #06b6d4; }
+        .param-turb { --item-color: #a855f7; }
+        .param-cond { --item-color: #3b82f6; }
+        .param-watertemp { --item-color: #f97316; }
+        .param-tds { --item-color: #84cc16; }
+
+        /* Water quality status indicators */
+        .water-quality-card.status-warning::before {
+            background: linear-gradient(180deg, #f59e0b 0%, #fbbf24 100%);
+        }
+
+        .water-quality-card.status-warning .station-status {
+            background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+            color: #92400e;
+        }
+
+        .water-quality-card.status-danger::before {
+            background: linear-gradient(180deg, #ef4444 0%, #f87171 100%);
+        }
+
+        .water-quality-card.status-danger .station-status {
+            background: linear-gradient(135deg, #fecaca 0%, #fca5a5 100%);
+            color: #991b1b;
+        }
+
+        /* Station summary footer */
+        .station-summary {
+            margin-top: 12px;
+            padding-top: 10px;
+            border-top: 2px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .summary-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 9px;
+            color: #64748b;
+            font-weight: 600;
+        }
+
+        .summary-item i {
+            font-size: 10px;
+        }
+
+        .quality-badge {
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-weight: 700;
+            font-size: 9px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .quality-badge.quality-baik {
+            background: linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%);
+            color: #166534;
+        }
+
+        .quality-badge.quality-baik i {
+            color: #22c55e;
+        }
+
+        .quality-badge.quality-waspada {
+            background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+            color: #92400e;
+        }
+
+        .quality-badge.quality-waspada i {
+            color: #f59e0b;
+        }
+
+        .quality-badge.quality-buruk {
+            background: linear-gradient(135deg, #fecaca 0%, #fca5a5 100%);
+            color: #991b1b;
+        }
+
+        .quality-badge.quality-buruk i {
+            color: #ef4444;
+        }
+
+        /* Enhanced hover effects and animations */
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(-5px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .station-card {
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        .station-data-item {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* Tooltip for parameter info */
+        .station-data-item:hover::after {
+            content: attr(data-info);
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(30, 41, 59, 0.95);
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 7px;
+            white-space: nowrap;
+            pointer-events: none;
+            z-index: 1000;
+            margin-bottom: 4px;
+            opacity: 0;
+            animation: fadeIn 0.2s ease-out forwards;
+        }
+
+        .station-data-item:hover::before {
+            opacity: 1;
+        }
+
+        /* Parameter warning indicators */
+        .station-data-item.param-warning {
+            border-color: #f59e0b;
+            border-width: 3px;
+            background: #fffbeb;
+        }
+
+        .station-data-item.param-warning .station-data-value {
+            color: #f59e0b;
+            font-size: 16px;
+            animation: warningPulse 2s ease-in-out infinite;
+        }
+
+        .station-data-item.param-danger {
+            border-color: #ef4444;
+            border-width: 3px;
+            background: #fef2f2;
+        }
+
+        .station-data-item.param-danger .station-data-value {
+            color: #ef4444;
+            font-size: 16px;
+            animation: dangerPulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes warningPulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        @keyframes dangerPulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.8; transform: scale(1.05); }
+        }
+
+        /* Responsive adjustments for station cards */
+        @media (max-width: 1600px) {
+            .station-card {
+                padding: 14px;
+            }
+            
+            .station-data-value {
+                font-size: 13px;
+            }
+            
+            .station-data-label {
+                font-size: 8px;
+            }
+
+            .station-data-item {
+                padding: 8px 6px;
+                min-height: 55px;
+            }
+        }
+
+        @media (max-width: 1400px) {
+            .station-data-value {
+                font-size: 12px;
+            }
+            
+            .station-data-icon {
+                font-size: 12px;
+            }
+        }
+
+        /* Responsive Design - Multiple Breakpoints */
+        @media (max-width: 1920px) {
+            .main-container {
+                grid-template-columns: 430px 1fr 380px 420px;
+            }
+        }
+
+        @media (max-width: 1600px) {
+            .main-container {
+                grid-template-columns: 400px 1fr 360px 380px;
+            }
+        }
+
+        @media (max-width: 1400px) {
+            .main-container {
+                grid-template-columns: 380px 1fr 340px 350px;
+            }
+        }
+
+        @media (max-width: 1200px) {
+            .main-container {
+                grid-template-columns: 360px 1fr 320px 330px;
+            }
+        }
+
+        @media (max-width: 1024px) {
+            .main-container {
+                grid-template-columns: 1fr;
+                height: auto;
+            }
+            
+            .left-panel, .center-panel, .right-panel {
+                min-height: 400px;
+            }
+        }
+
+        /* Enhanced Layout for Wider Columns */
+        .left-panel, .right-panel {
+            padding: 20px;
+        }
+
+        .data-card, .facility-card, .climate-card {
+            padding: 18px;
+            margin-bottom: 18px;
+        }
+
+        .section-title {
+            font-size: 18px;
+            margin-bottom: 16px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #e5e7eb;
+        }
+
+        .facility-item {
+            padding: 16px;
+            margin-bottom: 12px;
+        }
+
+        .data-label, .facility-name {
+            font-size: 15px;
+            line-height: 1.4;
+        }
+
+        .data-value {
+            font-size: 20px;
+            margin: 8px 0;
+        }
+
+        /* Navigation Menu */
+        .nav-menu {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+            z-index: 9999;
+        }
+
+        .nav-toggle {
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+
+        .nav-toggle:hover {
+            background: rgba(255, 255, 255, 0.3);
+            border-color: rgba(255, 255, 255, 0.5);
+            transform: translateY(-1px);
+        }
+
+        .nav-toggle:active {
+            background: rgba(255, 255, 255, 0.4);
+            transform: scale(0.98);
+        }
+
+        .nav-dropdown {
+            position: absolute;
+            top: 100%;
+            right: 0;
+            margin-top: 8px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+            min-width: 220px;
+            display: block;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(-10px);
+            transition: all 0.3s ease;
+            overflow: hidden;
+            z-index: 10000;
+        }
+
+        .nav-dropdown.active {
+            opacity: 1 !important;
+            visibility: visible !important;
+            transform: translateY(0) !important;
+        }
+
+
+
+        /* Alternative active class */
+        .nav-dropdown.show {
+            display: block !important;
+            opacity: 1 !important;
+            visibility: visible !important;
+            transform: translateY(0) !important;
+        }
+
+        .nav-item {
+            display: block;
+            padding: 12px 18px;
+            color: #333;
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 500;
+            border-bottom: 1px solid #f0f0f0;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .nav-item:last-child {
+            border-bottom: none;
+        }
+
+        .nav-item:hover {
+            background: linear-gradient(135deg, #0891b2 0%, #0e7490 100%);
+            color: white;
+        }
+
+        .nav-item.current {
+            background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+            color: white;
+            font-weight: 600;
+        }
+
+        .nav-item-icon {
+            font-size: 16px;
+            width: 20px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <div class="header">
+        <!-- Navigation Menu -->
+        <div class="nav-menu">
+            <button class="nav-toggle" id="navToggle">
+                <span>📱</span>
+                Dashboard
+                <span id="navArrow">▼</span>
+            </button>
+            <div class="nav-dropdown" id="navDropdown">
+                <a href="early_warning_system.html" class="nav-item">
+                    <span class="nav-item-icon">🚨</span>
+                    Early Warning System
+                </a>
+                <a href="dashboard_alokasi_air.html" class="nav-item current">
+                    <span class="nav-item-icon">💧</span>
+                    Dashboard Alokasi Air
+                </a>
+                <a href="dashboard_cctv.html" class="nav-item">
+                    <span class="nav-item-icon">📹</span>
+                    Dashboard CCTV
+                </a>
+            </div>
+        </div>
+
+        <h1><i class="fas fa-tint"></i> Dashboard Alokasi Air</h1>
+        <p class="subtitle">Monitoring Tinggi Muka Air, Tampungan, dan Kualitas Air Realtime</p>
+        
+
+
+        <!-- Status Bar -->
+        <div class="status-bar">
+            <div class="status-item">
+                <span class="status-indicator normal"></span>
+                <span>Sistem Online</span>
+            </div>
+            <div class="status-item">
+                <span class="status-indicator normal" id="facilityStatus"></span>
+                <span id="facilityStatusText">Waduk Normal</span>
+            </div>
+            <div class="status-item">
+                <span>23 Fasilitas Aktif</span>
+            </div>
+            <div class="status-item">
+                <span id="currentTime"></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <div class="main-container">
+        <!-- Left Panel - Facilities List -->
+        <div class="left-panel">
+            <!-- Header Info -->
+            <div class="panel-section">
+                <div class="panel-title">
+                    <i class="fas fa-tint"></i> Infrastruktur Sumber Daya Air
+                </div>
+                <div style="font-size: 12px; color: #666; margin-bottom: 15px;">
+                    Total: 23 Fasilitas (1 Waduk + 3 Kolam Retensi + 19 Embung)
+                </div>
+            </div>
+
+            <!-- All Facilities List -->
+            <div class="facilities-list" id="facilitiesList">
+                <!-- List will be populated by JavaScript -->
+            </div>
+
+            <div class="update-time" id="lastUpdate">
+                Terakhir update: 25 Oktober 2024, 14:30 WIB
+            </div>
+        </div>
+
+        <!-- Center Panel - Map -->
+        <div class="center-panel">
+            <div class="map-header">
+                <h6 class="mb-0">
+                    <i class="fas fa-map-marked-alt text-primary"></i> 
+                    Peta DAS Sanggai
+                </h6>
+                <button onclick="resetToDASExtent()" class="btn btn-sm btn-outline-primary" title="Reset ke Extent DAS">
+                    <i class="fas fa-expand-arrows-alt"></i> Reset View
+                </button>
+            </div>
+            <div id="map" class="map-container"></div>
+        </div>
+
+        <!-- Right Panel - Facility Data & Chart -->
+        <div class="right-panel">
+            <!-- Selected Facility Info -->
+            <div class="facility-info">
+                <div class="facility-name" id="facilityName">Waduk Utama Penampang</div>
+                <div class="facility-detail" id="facilityDetail">Kapasitas: 236 Juta m³ | Elevasi: +132 m dpl</div>
+            </div>
+
+            <!-- Capacity Curve Chart -->
+            <div class="panel-section">
+                <div class="panel-title">
+                    <i class="fas fa-chart-line"></i> Kurva Lengkung Kapasitas
+                </div>
+                <div class="chart-container">
+                    <canvas id="capacityChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Enhanced Data Section -->
+            <div class="panel-section">
+                <div class="panel-title">
+                    <i class="fas fa-tachometer-alt"></i> <span id="dashboardTitle">Dashboard Waduk Utama Penampang</span>
+                    <div class="live-indicator">
+                        <span class="live-dot"></span>
+                        <span class="live-text">LIVE</span>
+                    </div>
+                </div>
+                
+                <!-- Enhanced Data Cards -->
+                <div class="enhanced-data-grid">
+                    <!-- Water Level Card -->
+                    <div class="enhanced-data-card primary" id="waterLevelCard">
+                        <div class="card-header">
+                            <span class="card-header-title">Tinggi Muka Air</span>
+                            <div class="card-icon">
+                                <i class="fas fa-water"></i>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div class="card-sublabel">Elevasi permukaan air dari dasar</div>
+                            <div class="card-value" id="waterLevel">+125.75 m</div>
+                            <div class="card-metric">
+                                <i class="fas fa-chart-line"></i>
+                                <span id="waterLevelStatus">Normal Range</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Surface Area Card -->
+                    <div class="enhanced-data-card success">
+                        <div class="card-header">
+                            <span class="card-header-title">Luas Genangan</span>
+                            <div class="card-icon">
+                                <i class="fas fa-expand-arrows-alt"></i>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div class="card-sublabel">Area permukaan air saat ini</div>
+                            <div class="card-value" id="surfaceArea">2,450 Ha</div>
+                            <div class="card-metric">
+                                <i class="fas fa-chart-area"></i>
+                                <span id="surfaceAreaPercent">92% dari maksimal</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Volume Card -->
+                    <div class="enhanced-data-card accent">
+                        <div class="card-header">
+                            <span class="card-header-title">Volume Tampungan</span>
+                            <div class="card-icon">
+                                <i class="fas fa-cube"></i>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div class="card-sublabel">Total air yang tertampung</div>
+                            <div class="card-value" id="volume">185.3 Juta m³</div>
+                            <div class="card-metric">
+                                <i class="fas fa-database"></i>
+                                <span id="capacityPercent">78.5% kapasitas</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Inflow Card -->
+                    <div class="enhanced-data-card primary">
+                        <div class="card-header">
+                            <span class="card-header-title">Debit Masuk</span>
+                            <div class="card-icon">
+                                <i class="fas fa-sign-in-alt"></i>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div class="card-sublabel">Laju air yang masuk per detik</div>
+                            <div class="card-value" id="inflowDebit">45.2 m³/s</div>
+                            <div class="card-metric">
+                                <i class="fas fa-tint"></i>
+                                <span id="inflowStatus">Normal Range</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Outflow Card -->
+                    <div class="enhanced-data-card warning">
+                        <div class="card-header">
+                            <span class="card-header-title">Debit Keluar</span>
+                            <div class="card-icon">
+                                <i class="fas fa-sign-out-alt"></i>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div class="card-sublabel">Laju air yang keluar per detik</div>
+                            <div class="card-value" id="outflowDebit">38.7 m³/s</div>
+                            <div class="card-metric">
+                                <i class="fas fa-tint"></i>
+                                <span>Normal Range</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Balance Status Card -->
+                    <div class="enhanced-data-card info" id="balanceStatusCard">
+                        <div class="card-header">
+                            <span class="card-header-title">Status Balance</span>
+                            <div class="card-icon">
+                                <i class="fas fa-balance-scale"></i>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div class="card-sublabel">Selisih debit masuk & keluar</div>
+                            <div class="card-value" id="balanceValue">+6.5 m³/s</div>
+                            <div class="card-metric">
+                                <i class="fas fa-arrow-right"></i>
+                                <span id="balanceStatus">Inflow > Outflow</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recommendation System -->
+            <div class="panel-section">
+                <div class="panel-title">
+                    <i class="fas fa-lightbulb"></i> Sistem Rekomendasi
+                    <span style="margin-left: auto; font-size: 10px; color: #0891b2; font-weight: normal;">
+                        <i class="fas fa-robot"></i> Auto-Selected
+                    </span>
+                </div>
+                
+                <div class="recommendation-container">
+                    <div class="recommendation-options">
+                        <div class="recommendation-option" data-action="release">
+                            <input type="radio" id="releaseAir" name="recommendation" value="release">
+                            <label for="releaseAir">
+                                <i class="fas fa-arrow-down"></i>
+                                <span>Release Air</span>
+                                <small>Kurangi volume air</small>
+                            </label>
+                        </div>
+                        
+                        <div class="recommendation-option" data-action="add">
+                            <input type="radio" id="tambahAir" name="recommendation" value="add">
+                            <label for="tambahAir">
+                                <i class="fas fa-arrow-up"></i>
+                                <span>Tambah Air</span>
+                                <small>Tingkatkan volume air</small>
+                            </label>
+                        </div>
+                        
+                        <div class="recommendation-option" data-action="hold">
+                            <input type="radio" id="tampungAir" name="recommendation" value="hold">
+                            <label for="tampungAir">
+                                <i class="fas fa-pause"></i>
+                                <span>Tampung Air</span>
+                                <small>Pertahankan volume</small>
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <div class="recommendation-details">
+                        <div class="recommendation-info" id="recommendationInfo">
+                            <i class="fas fa-robot" style="color: #0891b2;"></i>
+                            <span><strong>Rekomendasi Otomatis:</strong> Sistem akan memilih rekomendasi berdasarkan status fasilitas secara otomatis</span>
+                        </div>
+                        
+                        <div class="recommendation-actions">
+                            <button class="btn-send" id="sendRecommendBtn" onclick="sendRecommendation()" disabled style="width: 100%;">
+                                <i class="fas fa-paper-plane"></i>
+                                Kirim Rekomendasi
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Far Right Panel - Station Data -->
+        <div class="far-right-panel">
+            <!-- Climate Stations Section -->
+            <div class="panel-section">
+                <div class="panel-title">
+                    <i class="fas fa-cloud-sun"></i> Data Pos Iklim (4 Stasiun)
+                </div>
+                
+                <div id="climateStationsList">
+                    <!-- Climate stations will be populated by JavaScript -->
+                </div>
+            </div>
+
+            <!-- Water Quality Stations Section -->
+            <div class="panel-section">
+                <div class="panel-title">
+                    <i class="fas fa-flask"></i> Data Pos Kualitas Air (4 Stasiun)
+                </div>
+
+                <div id="waterQualityStationsList">
+                    <!-- Water quality stations will be populated by JavaScript -->
+                </div>
+            </div>
+        </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        let map;
+        let currentFacility = 'waduk-1';
+        let facilityMarkers = [];
+        let climateMarkers = [];
+        let waterQualityMarkers = [];
+        
+        // Data pos iklim
+        const climateStations = {
+            'climate-1': {
+                name: 'Pos Iklim DAS Sanggai Utara',
+                coords: [-1.030, 116.685],  // Moved to DAS Sanggai
+                temperature: 28.5,
+                humidity: 75,
+                rainfall: 0.0,
+                windSpeed: 12,
+                pressure: 1013.2,
+                solarRadiation: 850,
+                evaporation: 4.2,
+                sunshineDuration: 7.8
+            },
+            'climate-2': {
+                name: 'Pos Iklim DAS Sanggai Selatan',
+                coords: [-1.060, 116.705],  // Moved to DAS Sanggai
+                temperature: 29.2,
+                humidity: 78,
+                rainfall: 0.5,
+                windSpeed: 8,
+                pressure: 1012.8,
+                solarRadiation: 920,
+                evaporation: 3.8,
+                sunshineDuration: 8.2
+            },
+            'climate-3': {
+                name: 'Pos Iklim DAS Sanggai Tengah',
+                coords: [-1.045, 116.695],  // Moved to DAS Sanggai
+                temperature: 27.8,
+                humidity: 82,
+                rainfall: 1.2,
+                windSpeed: 15,
+                pressure: 1014.1,
+                solarRadiation: 780,
+                evaporation: 3.5,
+                sunshineDuration: 6.5
+            },
+            'climate-4': {
+                name: 'Pos Iklim DAS Sanggai Timur',
+                coords: [-1.050, 116.720],  // Moved to DAS Sanggai
+                temperature: 30.1,
+                humidity: 68,
+                rainfall: 0.0,
+                windSpeed: 18,
+                pressure: 1012.5,
+                solarRadiation: 980,
+                evaporation: 5.1,
+                sunshineDuration: 9.3
+            }
+        };
+        
+        // Data pos kualitas air
+        const waterQualityStations = {
+            'wq-1': {
+                name: 'Pos Kualitas Air Hulu DAS Sanggai',
+                coords: [-1.035, 116.680],  // Moved to DAS Sanggai
+                ph: 7.2,
+                dissolvedOxygen: 6.8,
+                turbidity: 15,
+                conductivity: 245,
+                temperature: 26.5,
+                tds: 180
+            },
+            'wq-2': {
+                name: 'Pos Kualitas Air Tengah DAS Sanggai',
+                coords: [-1.048, 116.700],  // Moved to DAS Sanggai
+                ph: 7.0,
+                dissolvedOxygen: 6.2,
+                turbidity: 22,
+                conductivity: 268,
+                temperature: 27.2,
+                tds: 195
+            },
+            'wq-3': {
+                name: 'Pos Kualitas Air Hilir DAS Sanggai',
+                coords: [-1.058, 116.715],  // Moved to DAS Sanggai
+                ph: 6.9,
+                dissolvedOxygen: 5.8,
+                turbidity: 28,
+                conductivity: 285,
+                temperature: 28.1,
+                tds: 210
+            },
+            'wq-4': {
+                name: 'Pos Kualitas Air Outlet DAS Sanggai',
+                coords: [-1.065, 116.725],  // Moved to DAS Sanggai
+                ph: 7.4,
+                dissolvedOxygen: 7.1,
+                turbidity: 18,
+                conductivity: 320,
+                temperature: 28.8,
+                tds: 235
+            }
+        };
+        
+        // Data fasilitas air
+        const facilitiesData = {
+            'waduk-1': {
+                name: 'Bendungan Sepaku Semoi',
+                coords: [-1.045, 116.702],
+                type: 'waduk',
+                capacity: '236 Juta m³',
+                elevation: '+132 m dpl',
+                waterLevel: 131.2,  // HIGH - above normal
+                surfaceArea: 2450,
+                volume: 185.3,
+                inflowDebit: 52.8,  // SURPLUS (high inflow)
+                outflowDebit: 38.7,
+                normalLevel: 125.5,
+                lowLevel: 120.0,
+                highLevel: 130.0,
+                criticalLevel: 131.5,
+                icon: 'tint',
+                color: '#0ea5e9'
+            },
+            'kolam-1': {
+                name: 'Kolam Retensi SG-01',
+                coords: [-1.035, 116.690],
+                type: 'kolam',
+                capacity: '2.5 Juta m³',
+                elevation: '+85 m dpl',
+                waterLevel: 82.30,  // NORMAL
+                surfaceArea: 150,
+                volume: 1.8,
+                inflowDebit: 11.2,  // BALANCED (slight surplus)
+                outflowDebit: 10.8,
+                normalLevel: 82.0,
+                lowLevel: 78.0,
+                highLevel: 85.0,
+                criticalLevel: 87.0,
+                icon: 'swimming-pool',
+                color: '#10b981'
+            },
+            'kolam-2': {
+                name: 'Kolam Retensi SG-03',
+                coords: [-1.055, 116.715],
+                type: 'kolam',
+                capacity: '3.2 Juta m³',
+                elevation: '+78 m dpl',
+                waterLevel: 76.85,  // NORMAL
+                surfaceArea: 180,
+                volume: 2.4,
+                inflowDebit: 13.2,  // DEFICIT (outflow > inflow)
+                outflowDebit: 15.5,
+                normalLevel: 76.5,
+                lowLevel: 73.0,
+                highLevel: 79.0,
+                criticalLevel: 81.0,
+                icon: 'swimming-pool',
+                color: '#10b981'
+            },
+            'kolam-3': {
+                name: 'Kolam Retensi TR-01',
+                coords: [-1.065, 116.710],
+                type: 'kolam',
+                capacity: '4.1 Juta m³',
+                elevation: '+72 m dpl',
+                waterLevel: 68.2,  // LOW level
+                surfaceArea: 220,
+                volume: 3.1,
+                inflowDebit: 14.5,  // DEFICIT (low level)
+                outflowDebit: 18.7,
+                normalLevel: 70.0,
+                lowLevel: 66.0,
+                highLevel: 73.0,
+                criticalLevel: 75.0,
+                icon: 'swimming-pool',
+                color: '#10b981'
+            },
+            'kolam-4': {
+                name: 'Kolam Retensi TR-04',
+                coords: [-1.048, 116.698],
+                type: 'kolam',
+                capacity: '3.8 Juta m³',
+                elevation: '+68 m dpl',
+                waterLevel: 67.20,  // NORMAL
+                surfaceArea: 195,
+                volume: 2.7,
+                inflowDebit: 14.8,  // SURPLUS
+                outflowDebit: 12.1,
+                normalLevel: 67.0,
+                lowLevel: 63.0,
+                highLevel: 70.0,
+                criticalLevel: 72.0,
+                icon: 'swimming-pool',
+                color: '#10b981'
+            },
+            'intake-1': {
+                name: 'Intake Sepaku',
+                coords: [-1.042, 116.705],
+                type: 'intake',
+                capacity: '0.8 Juta m³',
+                elevation: '+125 m dpl',
+                waterLevel: 124.50,  // NORMAL
+                surfaceArea: 35,
+                volume: 0.5,
+                inflowDebit: 32.5,  // BALANCED
+                outflowDebit: 31.8,
+                normalLevel: 124.5,
+                lowLevel: 122.0,
+                highLevel: 126.0,
+                criticalLevel: 127.5,
+                icon: 'arrow-down',
+                color: '#06b6d4'
+            }
+        };
+        
+        // Generate data untuk embung (28 embung total) with varied balance
+        for (let i = 1; i <= 28; i++) {
+            const embungNames = [
+                'Bentayan', 'F', 'S-2', 'S-1', 'B',
+                'MBH', 'Istana', 'G', 'C', 'D',
+                'H', 'I', 'K', 'J', 'Q',
+                'L', 'R', 'P', 'N', 'O',
+                'IHM', 'Mentawir', 'Sumber Makmur', 'Karya Tani', 'Sumber Hidup',
+                'Harapan', 'Berkah', 'Mulia'
+            ];
+            
+            const baseWaterLevel = 45 + Math.random() * 20;
+            const baseVolume = 0.03 + Math.random() * 0.15;
+            const baseSurfaceArea = 5 + Math.random() * 15;
+            
+            // Create varied balance scenarios (normal, surplus, deficit)
+            const balanceType = i % 3; // Cycle through 3 types
+            let inflowDebit, outflowDebit, waterLevelAdjust;
+            
+            if (balanceType === 0) {
+                // SURPLUS scenario (high inflow or high level)
+                inflowDebit = +(2.5 + Math.random() * 3.0).toFixed(1);
+                outflowDebit = +(1.2 + Math.random() * 2.0).toFixed(1);
+                waterLevelAdjust = 2; // Higher level
+            } else if (balanceType === 1) {
+                // DEFICIT scenario (low inflow or low level)
+                inflowDebit = +(0.8 + Math.random() * 1.5).toFixed(1);
+                outflowDebit = +(1.8 + Math.random() * 2.5).toFixed(1);
+                waterLevelAdjust = -3; // Lower level
+            } else {
+                // BALANCED/NORMAL scenario
+                inflowDebit = +(1.5 + Math.random() * 2.0).toFixed(1);
+                outflowDebit = +(1.4 + Math.random() * 2.0).toFixed(1);
+                waterLevelAdjust = 0; // Normal level
+            }
+            
+            const adjustedWaterLevel = baseWaterLevel + waterLevelAdjust;
+            const normalLevel = baseWaterLevel - 1 + Math.random() * 2;
+            
+            facilitiesData[`embung-${i}`] = {
+                name: `Embung ${embungNames[i-1]}`,
+                coords: [-1.025 - (Math.random() * 0.04), 116.675 + (Math.random() * 0.05)],
+                type: 'embung',
+                capacity: (50 + Math.random() * 150).toFixed(1) + ' Ribu m³',
+                elevation: '+' + (60 + Math.random() * 40).toFixed(0) + ' m dpl',
+                waterLevel: adjustedWaterLevel,
+                surfaceArea: baseSurfaceArea,
+                volume: baseVolume,
+                inflowDebit: inflowDebit,
+                outflowDebit: outflowDebit,
+                normalLevel: normalLevel,
+                lowLevel: normalLevel - 5,
+                highLevel: normalLevel + 4,
+                criticalLevel: normalLevel + 7,
+                icon: 'water',
+                color: '#f59e0b'
+            };
+        }
+        
+        // Update facility type labels for display
+        const facilityTypeLabels = {
+            'waduk': 'Bendungan',
+            'kolam': 'Kolam Retensi',
+            'embung': 'Embung',
+            'intake': 'Intake'
+        };
+
+        // Inisialisasi Peta
+        function initMap() {
+            // Center map ke DAS Sanggai area
+            const dasCenter = [-1.04, 116.70];
+            
+            map = L.map('map').setView(dasCenter, 12);
+            
+            // Tambahkan tile layer
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+            
+            // Load dan tampilkan DAS Sanggai GeoJSON
+            loadDASLayer();
+            
+            // Tampilkan semua fasilitas
+            showAllFacilities();
+            
+            // Focus ke fasilitas yang dipilih
+            focusOnFacility(currentFacility);
+        }
+
+        // Load DAS Sanggai GeoJSON Layer
+        function loadDASLayer() {
+            fetch('data/map/das_sanggai.geojson')
+                .then(response => response.json())
+                .then(data => {
+                    // Tambahkan DAS layer ke peta dengan dynamic styling
+                    const dasLayer = L.geoJSON(data, {
+                        style: function(feature) {
+                            // Gunakan warna dari field color properties, fallback ke warna default
+                            const subdasColor = feature.properties.color || '#4ade80';
+                            const borderColor = adjustColorBrightness(subdasColor, -40); // Darker border
+                            
+                            return {
+                                fillColor: subdasColor,
+                                weight: 3,
+                                opacity: 0.9,
+                                color: borderColor,
+                                dashArray: '8, 4',
+                                fillOpacity: 0.25
+                            };
+                        },
+                        onEachFeature: function(feature, layer) {
+                            const props = feature.properties;
+                            layer.bindPopup(`
+                                <div class="p-3" style="min-width: 220px;">
+                                    <h6 class="mb-2 text-primary">
+                                        <i class="fas fa-mountain text-success"></i> DAS Sanggai
+                                    </h6>
+                                    <div class="row g-1">
+                                        <div class="col-12">
+                                            <small><strong>Sub DAS:</strong> ${props.GM_LAYER || props.layer || 'Baruangin'}</small>
+                                        </div>
+                                        <div class="col-12">
+                                            <small><strong>No. Sub DAS:</strong> ${props.NO_SUB_DAS || 'N/A'}</small>
+                                        </div>
+                                        <div class="col-12">
+                                            <small><strong>Tipe Area:</strong> ${props.GM_TYPE || 'Area Daerah Aliran Sungai'}</small>
+                                        </div>
+                                        <div class="col-12 mt-1">
+                                            <span class="badge" style="background-color: ${props.color || '#4ade80'}; color: white; font-size: 10px;">
+                                                Warna Klasifikasi
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            `);
+                        }
+                    }).addTo(map);
+
+                    // Set map extent to DAS bounds sebagai zoom extent utama
+                    const bounds = dasLayer.getBounds();
+                    map.fitBounds(bounds, { 
+                        padding: [30, 30],
+                        maxZoom: 13
+                    });
+                    
+                    // Store DAS bounds for future reference
+                    window.dasBounds = bounds;
+                    
+                    console.log('DAS Sanggai layer loaded with custom colors:', data.features[0]?.properties?.color);
+                })
+                .catch(error => {
+                    console.error('Error loading DAS GeoJSON:', error);
+                    console.log('Continuing without DAS layer...');
+                });
+        }
+
+        // Helper function untuk adjust brightness warna
+        function adjustColorBrightness(hex, percent) {
+            // Remove # if present
+            hex = hex.replace('#', '');
+            
+            // Parse RGB components
+            const num = parseInt(hex, 16);
+            const amt = Math.round(2.55 * percent);
+            const R = (num >> 16) + amt;
+            const G = (num >> 8 & 0x00FF) + amt;
+            const B = (num & 0x0000FF) + amt;
+            
+            return '#' + (0x1000000 + (R < 255 ? R < 1 ? 0 : R : 255) * 0x10000 +
+                (G < 255 ? G < 1 ? 0 : G : 255) * 0x100 +
+                (B < 255 ? B < 1 ? 0 : B : 255)).toString(16).slice(1);
+        }
+        
+        // Tampilkan semua fasilitas di peta
+        function showAllFacilities() {
+            // Clear existing markers
+            facilityMarkers.forEach(marker => {
+                map.removeLayer(marker);
+            });
+            facilityMarkers = [];
+            
+            Object.keys(facilitiesData).forEach(facilityId => {
+                const facility = facilitiesData[facilityId];
+                
+                const icon = L.divIcon({
+                    html: `<i class="fas fa-${facility.icon}" style="color: ${facility.color}; font-size: ${facility.type === 'waduk' ? '24px' : facility.type === 'kolam' ? '20px' : '16px'};"></i>`,
+                    iconSize: facility.type === 'waduk' ? [30, 30] : facility.type === 'kolam' ? [25, 25] : [20, 20],
+                    className: 'custom-div-icon'
+                });
+                
+                const marker = L.marker(facility.coords, {icon: icon})
+                    .addTo(map)
+                    .bindPopup(`<b>${facility.name}</b><br>
+                               Tipe: ${facility.type.charAt(0).toUpperCase() + facility.type.slice(1)}<br>
+                               Tinggi: +${facility.waterLevel.toFixed(2)} m<br>
+                               Volume: ${facility.volume.toFixed(1)} ${facility.type === 'embung' ? 'Ribu' : 'Juta'} m³<br>
+                               Debit Masuk: ${facility.inflowDebit} m³/s<br>
+                               Debit Keluar: ${facility.outflowDebit} m³/s<br>
+                               <button onclick="selectFacilityFromMap('${facilityId}')" class="btn btn-sm btn-primary mt-1">Pilih Fasilitas</button>`);
+                
+                facilityMarkers.push(marker);
+            });
+            
+            // Tambahkan pos iklim
+            Object.keys(climateStations).forEach(stationId => {
+                const station = climateStations[stationId];
+                const icon = L.divIcon({
+                    html: `<i class="fas fa-cloud-sun" style="color: #f59e0b; font-size: 16px;"></i>`,
+                    iconSize: [20, 20],
+                    className: 'custom-div-icon'
+                });
+                
+                const marker = L.marker(station.coords, {icon: icon})
+                    .addTo(map)
+                    .bindPopup(`<b>${station.name}</b><br>
+                               Suhu: ${station.temperature}°C<br>
+                               Kelembaban: ${station.humidity}%<br>
+                               Curah Hujan: ${station.rainfall} mm<br>
+                               Evaporasi: ${station.evaporation} mm<br>
+                               Lama Sinar: ${station.sunshineDuration} jam<br>
+                               Status: <span style="color: #22c55e;">Aktif</span>`);
+                
+                climateMarkers.push(marker);
+            });
+            
+            // Tambahkan pos kualitas air
+            Object.keys(waterQualityStations).forEach(stationId => {
+                const station = waterQualityStations[stationId];
+                const icon = L.divIcon({
+                    html: `<i class="fas fa-flask" style="color: #22c55e; font-size: 16px;"></i>`,
+                    iconSize: [20, 20],
+                    className: 'custom-div-icon'
+                });
+                
+                const marker = L.marker(station.coords, {icon: icon})
+                    .addTo(map)
+                    .bindPopup(`<b>${station.name}</b><br>
+                               pH: ${station.ph}<br>
+                               DO: ${station.dissolvedOxygen} mg/L<br>
+                               Turbiditas: ${station.turbidity} NTU<br>
+                               Status: <span style="color: #22c55e;">Aktif</span>`);
+                
+                waterQualityMarkers.push(marker);
+            });
+        }
+        
+        // Focus ke fasilitas tertentu
+        function focusOnFacility(facilityId) {
+            const facility = facilitiesData[facilityId];
+            if (facility) {
+                map.setView(facility.coords, facility.type === 'waduk' ? 13 : facility.type === 'kolam' ? 14 : 15);
+            }
+        }
+        
+        // Reset view ke extent DAS Sanggai
+        function resetToDASExtent() {
+            if (window.dasBounds) {
+                map.fitBounds(window.dasBounds, { 
+                    padding: [30, 30],
+                    maxZoom: 13,
+                    animate: true
+                });
+            } else {
+                // Fallback jika DAS bounds belum tersedia
+                map.setView([-1.04, 116.70], 12);
+            }
+        }
+        
+        // Pilih fasilitas dari peta
+        function selectFacilityFromMap(facilityId) {
+            selectFacilityFromList(facilityId);
+        }
+        
+        // Generate facilities list
+        function generateFacilitiesList() {
+            const listContainer = document.getElementById('facilitiesList');
+            let html = '';
+            
+            // Group facilities by type
+            const facilityTypes = [
+                { key: 'waduk', title: 'Bendungan (1)', icon: '🏞️' },
+                { key: 'kolam', title: 'Kolam Retensi (4)', icon: '🏊' },
+                { key: 'intake', title: 'Intake (1)', icon: '⬇️' },
+                { key: 'embung', title: 'Embung (28)', icon: '💧' }
+            ];
+            
+            facilityTypes.forEach(typeGroup => {
+                const facilities = Object.keys(facilitiesData).filter(id => 
+                    facilitiesData[id].type === typeGroup.key
+                );
+                
+                if (facilities.length > 0) {
+                    html += `<div class="facility-type-separator">${typeGroup.icon} ${typeGroup.title}</div>`;
+                    
+                    facilities.forEach(facilityId => {
+                        const facility = facilitiesData[facilityId];
+                        const currentLevel = facility.waterLevel;
+                        const status = getFacilityStatus(currentLevel, facility);
+                        const volumeUnit = facility.type === 'embung' ? 'Ribu m³' : 'Juta m³';
+                        const balance = facility.inflowDebit - facility.outflowDebit;
+                        
+                        // Determine balance status based on level and flow
+                        let balanceStatus, balanceClass, balanceLabel;
+                        if (status === 'high' || status === 'critical') {
+                            // High/Critical level usually means surplus
+                            balanceStatus = 'SURPLUS';
+                            balanceClass = 'positive';
+                            balanceLabel = '🟢 SURPLUS';
+                        } else if (status === 'low') {
+                            // Low level usually means deficit
+                            balanceStatus = 'DEFICIT';
+                            balanceClass = 'negative';
+                            balanceLabel = '🔴 DEFICIT';
+                        } else if (balance > 1.0) {
+                            // Normal level but surplus inflow
+                            balanceStatus = 'SURPLUS';
+                            balanceClass = 'positive';
+                            balanceLabel = '🟢 SURPLUS';
+                        } else if (balance < -1.0) {
+                            // Normal level but deficit (outflow > inflow)
+                            balanceStatus = 'DEFICIT';
+                            balanceClass = 'negative';
+                            balanceLabel = '🔴 DEFICIT';
+                        } else {
+                            // Balanced
+                            balanceStatus = 'NORMAL';
+                            balanceClass = 'neutral';
+                            balanceLabel = '⚪ NORMAL';
+                        }
+                        
+                        html += `
+                            <div class="facility-list-item status-${status} ${facilityId === currentFacility ? 'active' : ''}" 
+                                 data-facility="${facilityId}" onclick="selectFacilityFromList('${facilityId}')">
+                                <div class="facility-header">
+                                    <div class="facility-list-name">${facility.name}</div>
+                                    <div class="facility-status status-${status}">${getStatusText(status)}</div>
+                                </div>
+                                <div class="facility-data">
+                                    <div class="facility-data-item">
+                                        <span class="facility-data-label">TMA</span>
+                                        <span class="facility-data-value neutral">+${currentLevel.toFixed(2)} m</span>
+                                    </div>
+                                    <div class="facility-data-item">
+                                        <span class="facility-data-label">Luas</span>
+                                        <span class="facility-data-value neutral">${facility.surfaceArea.toFixed(1)} Ha</span>
+                                    </div>
+                                    <div class="facility-data-item">
+                                        <span class="facility-data-label">Volume</span>
+                                        <span class="facility-data-value neutral">${facility.volume.toFixed(facility.type === 'embung' ? 2 : 1)}</span>
+                                    </div>
+                                    <div class="facility-data-item">
+                                        <span class="facility-data-label">${balanceLabel}</span>
+                                        <span class="facility-data-value ${balanceClass}">${balance >= 0 ? '+' : ''}${balance.toFixed(1)} m³/s</span>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    });
+                }
+            });
+            
+            listContainer.innerHTML = html;
+        }
+        
+        // Get facility status based on water level
+        function getFacilityStatus(waterLevel, facility) {
+            if (waterLevel >= facility.criticalLevel) {
+                return 'critical';
+            } else if (waterLevel >= facility.highLevel) {
+                return 'high';
+            } else if (waterLevel <= facility.lowLevel) {
+                return 'low';
+            } else {
+                return 'normal';
+            }
+        }
+        
+        // Get status text
+        function getStatusText(status) {
+            switch (status) {
+                case 'normal': return 'Normal';
+                case 'low': return 'Low Level';
+                case 'high': return 'High Level';
+                case 'critical': return 'Critical';
+                default: return 'Normal';
+            }
+        }
+        
+        // Select facility from list
+        function selectFacilityFromList(facilityId) {
+            // Update active state in list
+            document.querySelectorAll('.facility-list-item').forEach(item => {
+                item.classList.remove('active');
+            });
+            document.querySelector(`[data-facility="${facilityId}"]`).classList.add('active');
+            
+            // Update current facility
+            currentFacility = facilityId;
+            
+            // Directly update titles
+            const facility = facilitiesData[facilityId];
+            if (facility) {
+                // Update facility name in header
+                const facilityNameElement = document.getElementById('facilityName');
+                if (facilityNameElement) {
+                    facilityNameElement.textContent = facility.name;
+                }
+                
+                // Update dashboard title
+                const dashboardTitle = document.getElementById('dashboardTitle');
+                if (dashboardTitle) {
+                    dashboardTitle.textContent = `Dashboard ${facility.name}`;
+                }
+                
+                // Update facility detail
+                const facilityDetailElement = document.getElementById('facilityDetail');
+                if (facilityDetailElement) {
+                    facilityDetailElement.textContent = `Kapasitas: ${facility.capacity} | Elevasi: ${facility.elevation}`;
+                }
+                
+                // Update capacity chart
+                updateChart(facility);
+            }
+            
+            // Change facility
+            changeFacility();
+            
+            // Auto-select recommendation after facility change
+            setTimeout(() => {
+                getAutoRecommendation();
+            }, 100);
+        }
+
+        // Variable to store chart instance
+        let capacityChart;
+        
+        // Generate intersecting curves data (based on new reference image)
+        function generateChartData(facility) {
+            const facilityType = facility.type;
+            let volumeCurveData = [], areaCurveData = [];
+            
+            // Base parameters from facility
+            const baseLevel = facility.waterLevel;
+            
+            // Adjust elevation range based on facility type for better visibility
+            let minElevation, maxElevation;
+            if (facilityType === 'waduk' || facilityType === 'bendungan') {
+                // For large dams, use wider range to show full curve
+                minElevation = baseLevel - 35;  // Wider range
+                maxElevation = baseLevel + 8;   // Reasonable top
+            } else if (facilityType === 'kolam') {
+                // For retention ponds, use moderate range
+                minElevation = Math.max(50, baseLevel - 20);
+                maxElevation = Math.min(95, baseLevel + 10);
+            } else {
+                // For embung, use smaller range
+                minElevation = Math.max(50, baseLevel - 15);
+                maxElevation = Math.min(95, baseLevel + 10);
+            }
+            
+            const maxCapacityNum = parseFloat(facility.capacity.replace(/[^\d.]/g, ''));
+            
+            // Scale capacity based on facility type
+            let volumeScale = maxCapacityNum;
+            if (facilityType === 'kolam') {
+                volumeScale = maxCapacityNum / 1000; // Convert to thousands
+            }
+            
+            // Generate proportional intersecting curves with more points for smoother intersection
+            const numPoints = 35;
+            const elevationRange = maxElevation - minElevation;
+            
+            // Generate intersecting curves optimized for reversed axis layout
+            for (let i = 0; i < numPoints; i++) {
+                const elevationRatio = i / (numPoints - 1); // 0 to 1
+                const elevation = minElevation + elevationRange * elevationRatio;
+                
+                // Volume curve (BLUE) - Modified exponential for better intersection
+                // Different curves based on facility type
+                let volumeRatio;
+                if (facilityType === 'waduk' || facilityType === 'bendungan') {
+                    // For dams: S-curve for realistic reservoir filling
+                    volumeRatio = 1 / (1 + Math.exp(-10 * (elevationRatio - 0.5)));
+                } else {
+                    // For other facilities: exponential with S-curve component
+                    volumeRatio = Math.pow(elevationRatio, 2.4);
+                    const sCurveComponent = 1 / (1 + Math.exp(-8 * (elevationRatio - 0.6)));
+                    volumeRatio = 0.8 * volumeRatio + 0.2 * sCurveComponent;
+                }
+                
+                const volume = volumeRatio * volumeScale;
+                
+                volumeCurveData.push({
+                    x: volume,
+                    y: Math.round(elevation * 100) / 100
+                });
+                
+                // Surface Area curve (ORANGE) - Slightly curved like volume for beautiful intersection
+                // Using power curve (less steep than volume) for elegant crossing pattern
+                // ALL facilities use same pattern: start from 0.15, grow with gentle curve to match reversed axis
+                let areaRatio = Math.pow(elevationRatio, 1.5); // Gentle curve (power 1.5)
+                
+                // Scale to create visible intersection at mid-elevation
+                // Start smaller, grow with gentle curve, end larger for open crossing (reversed axis shows right to left)
+                areaRatio = 0.15 + (areaRatio * 1.1); // Range from 0.15 to 1.25 with curve
+                
+                const surfaceArea = areaRatio * facility.surfaceArea / 100; // Convert to km²
+                
+                areaCurveData.push({
+                    x: surfaceArea,
+                    y: Math.round(elevation * 100) / 100
+                });
+            }
+            
+            // Set max values for chart scaling optimized for intersection visibility
+            let maxVolume, maxArea, maxY, minY;
+            if (facilityType === 'waduk' || facilityType === 'bendungan') {
+                // For large dams: tighter scaling to show full curve
+                maxVolume = volumeScale * 1.1;
+                maxArea = facility.surfaceArea / 100 * 1.2;
+                maxY = maxElevation + 1;
+                minY = minElevation - 1;
+            } else {
+                // For other facilities: standard scaling
+                maxVolume = volumeScale * 1.2;
+                maxArea = facility.surfaceArea / 100 * 1.6;
+                maxY = maxElevation + 1.5;
+                minY = minElevation - 1.5;
+            }
+            
+            const volumeUnit = facilityType === 'embung' || facilityType === 'kolam' ? 'Ribu m³' : 'Juta m³';
+            
+            return {
+                datasets: [{
+                    label: `📊 Volume Tampungan (${volumeUnit})`,
+                    data: volumeCurveData,
+                    borderColor: 'rgb(59, 130, 246)',  // Blue 
+                    backgroundColor: 'rgba(59, 130, 246, 0.05)',
+                    tension: 0.4,
+                    fill: false,
+                    pointBackgroundColor: 'rgb(59, 130, 246)',
+                    pointBorderColor: 'rgb(29, 78, 216)',
+                    pointRadius: 3,
+                    pointHoverRadius: 6,
+                    borderWidth: 4,
+                    pointStyle: 'circle',
+                    showLine: true
+                }, {
+                    label: '🌊 Luas Genangan (km²)',
+                    data: areaCurveData,
+                    borderColor: 'rgb(249, 115, 22)',  // Orange
+                    backgroundColor: 'rgba(249, 115, 22, 0.05)',
+                    tension: 0.4,
+                    fill: false,
+                    pointBackgroundColor: 'rgb(249, 115, 22)',
+                    pointBorderColor: 'rgb(234, 88, 12)',
+                    pointRadius: 3,
+                    pointHoverRadius: 6,
+                    borderWidth: 4,
+                    pointStyle: 'rectRounded',
+                    showLine: true,
+                    xAxisID: 'x1',
+                    yAxisID: 'y1'
+                }],
+                maxVolume: maxVolume,
+                maxArea: maxArea,
+                maxY: maxY,
+                minY: minY,
+                currentLevel: facility.waterLevel,
+                lowLevel: facility.lowLevel || (facility.waterLevel - 8),
+                normalLevel: facility.waterLevel || baseLevel,
+                highLevel: facility.criticalLevel || (facility.waterLevel + 5),
+                facilityName: facility.name,
+                facilityType: facilityType
+            };
+        }
+        
+        // Register Chart.js annotation plugin
+        Chart.register(window['chartjs-plugin-annotation']);
+        
+        // Inisialisasi Chart Kurva Lengkung Kapasitas
+        function initChart() {
+            const ctx = document.getElementById('capacityChart').getContext('2d');
+            
+            // Get initial facility data
+            const facility = facilitiesData[currentFacility];
+            const chartData = generateChartData(facility);
+
+            const config = {
+                type: 'scatter',
+                data: chartData,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        intersect: false,
+                        mode: 'point'
+                    },
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: `Kurva Lengkung Kapasitas ${chartData.facilityName}`,
+                            font: {
+                                size: 16,
+                                weight: 'bold'
+                            }
+                        },
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                padding: 15,
+                                usePointStyle: true,
+                                font: {
+                                    size: 11
+                                }
+                            }
+                        },
+                        annotation: {
+                            annotations: {
+                                currentLevel: {
+                                    type: 'line',
+                                    yMin: chartData.currentLevel,
+                                    yMax: chartData.currentLevel,
+                                    borderColor: 'rgb(255, 193, 7)',
+                                    borderWidth: 3,
+                                    borderDash: [10, 5],
+                                    label: {
+                                        content: `Elevasi Saat Ini: ${chartData.currentLevel.toFixed(1)} m`,
+                                        enabled: true,
+                                        position: 'end',
+                                        backgroundColor: 'rgba(255, 193, 7, 0.9)',
+                                        color: 'black',
+                                        padding: 6,
+                                        borderRadius: 4,
+                                        font: {
+                                            weight: 'bold'
+                                        }
+                                    }
+                                },
+                                lowLevel: {
+                                    type: 'line',
+                                    yMin: chartData.lowLevel,
+                                    yMax: chartData.lowLevel,
+                                    borderColor: 'rgb(239, 68, 68)',
+                                    borderWidth: 2,
+                                    borderDash: [5, 3],
+                                    label: {
+                                        content: `🔴 Low Level: ${chartData.lowLevel.toFixed(1)} m`,
+                                        enabled: true,
+                                        position: 'start',
+                                        backgroundColor: 'rgba(239, 68, 68, 0.9)',
+                                        color: 'white',
+                                        padding: 4,
+                                        borderRadius: 3,
+                                        font: {
+                                            size: 11,
+                                            weight: 'bold'
+                                        }
+                                    }
+                                },
+                                normalLevel: {
+                                    type: 'line',
+                                    yMin: chartData.normalLevel,
+                                    yMax: chartData.normalLevel,
+                                    borderColor: 'rgb(34, 197, 94)',
+                                    borderWidth: 2,
+                                    borderDash: [8, 4],
+                                    label: {
+                                        content: `🟢 Normal TMA: ${chartData.normalLevel.toFixed(1)} m`,
+                                        enabled: true,
+                                        position: 'center',
+                                        backgroundColor: 'rgba(34, 197, 94, 0.9)',
+                                        color: 'white',
+                                        padding: 4,
+                                        borderRadius: 3,
+                                        font: {
+                                            size: 11,
+                                            weight: 'bold'
+                                        }
+                                    }
+                                },
+                                highLevel: {
+                                    type: 'line',
+                                    yMin: chartData.highLevel,
+                                    yMax: chartData.highLevel,
+                                    borderColor: 'rgb(168, 85, 247)',
+                                    borderWidth: 2,
+                                    borderDash: [6, 2, 2, 2],
+                                    label: {
+                                        content: `🟣 High Level: ${chartData.highLevel.toFixed(1)} m`,
+                                        enabled: true,
+                                        position: 'end',
+                                        backgroundColor: 'rgba(168, 85, 247, 0.9)',
+                                        color: 'white',
+                                        padding: 4,
+                                        borderRadius: 3,
+                                        font: {
+                                            size: 11,
+                                            weight: 'bold'
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            display: true,
+                            position: 'bottom',
+                            title: {
+                                display: true,
+                                text: `Volume Tampungan (${chartData.facilityType === 'embung' || chartData.facilityType === 'kolam' ? '10³ m³' : '10⁶ m³'})`,
+                                color: 'rgb(59, 130, 246)',
+                                font: {
+                                    weight: 'bold',
+                                    size: 12
+                                }
+                            },
+                            ticks: {
+                                color: 'rgb(59, 130, 246)'
+                            },
+                            min: 0,
+                            max: chartData.maxVolume,
+                            grid: {
+                                color: 'rgba(59, 130, 246, 0.2)'
+                            }
+                        },
+                        x1: {
+                            type: 'linear',
+                            display: true,
+                            position: 'top',
+                            reverse: true,  // Terbalik: max di kiri, 0 di kanan
+                            title: {
+                                display: true,
+                                text: 'Luas Genangan (km²)',
+                                color: 'rgb(249, 115, 22)',
+                                font: {
+                                    weight: 'bold',
+                                    size: 12
+                                }
+                            },
+                            ticks: {
+                                color: 'rgb(249, 115, 22)'
+                            },
+                            min: 0,
+                            max: chartData.maxArea,
+                            grid: {
+                                drawOnChartArea: false,
+                                color: 'rgba(249, 115, 22, 0.2)'
+                            }
+                        },
+                        y: {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                            title: {
+                                display: true,
+                                text: 'Elevasi (m)',
+                                color: 'rgb(75, 85, 99)',
+                                font: {
+                                    weight: 'bold',
+                                    size: 12
+                                }
+                            },
+                            ticks: {
+                                color: 'rgb(75, 85, 99)'
+                            },
+                            min: chartData.minY,
+                            max: chartData.maxY,
+                            grid: {
+                                color: 'rgba(156, 163, 175, 0.3)'
+                            }
+                        },
+                        y1: {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            title: {
+                                display: true,
+                                text: 'Elevasi (m)',
+                                color: 'rgb(75, 85, 99)',
+                                font: {
+                                    weight: 'bold',
+                                    size: 12
+                                }
+                            },
+                            ticks: {
+                                color: 'rgb(75, 85, 99)'
+                            },
+                            min: chartData.minY,
+                            max: chartData.maxY,
+                            grid: {
+                                drawOnChartArea: false
+                            }
+                        }
+                    }
+                }
+            };
+
+            capacityChart = new Chart(ctx, config);
+        }
+        
+        // Update chart for selected facility
+        function updateChart(facility) {
+            if (capacityChart) {
+                const chartData = generateChartData(facility);
+                
+                // Update chart data
+                capacityChart.data = chartData;
+                
+                // Update chart options
+                capacityChart.options.plugins.title.text = `Kurva Lengkung Kapasitas ${chartData.facilityName}`;
+                capacityChart.options.scales.x.title.text = `Volume Tampungan (${chartData.facilityType === 'embung' || chartData.facilityType === 'kolam' ? '10³ m³' : '10⁶ m³'})`;
+                capacityChart.options.scales.x.max = chartData.maxVolume;
+                capacityChart.options.scales.x1.max = chartData.maxArea;
+                capacityChart.options.scales.y.min = chartData.minY;
+                capacityChart.options.scales.y.max = chartData.maxY;
+                capacityChart.options.scales.y1.min = chartData.minY;
+                capacityChart.options.scales.y1.max = chartData.maxY;
+                
+                // Update annotations
+                capacityChart.options.plugins.annotation.annotations.currentLevel.yMin = chartData.currentLevel;
+                capacityChart.options.plugins.annotation.annotations.currentLevel.yMax = chartData.currentLevel;
+                capacityChart.options.plugins.annotation.annotations.currentLevel.label.content = `Elevasi Saat Ini: ${chartData.currentLevel.toFixed(1)} m`;
+                
+                // Update TMA level annotations
+                capacityChart.options.plugins.annotation.annotations.lowLevel.yMin = chartData.lowLevel;
+                capacityChart.options.plugins.annotation.annotations.lowLevel.yMax = chartData.lowLevel;
+                capacityChart.options.plugins.annotation.annotations.lowLevel.label.content = `🔴 Low Level: ${chartData.lowLevel.toFixed(1)} m`;
+                
+                capacityChart.options.plugins.annotation.annotations.normalLevel.yMin = chartData.normalLevel;
+                capacityChart.options.plugins.annotation.annotations.normalLevel.yMax = chartData.normalLevel;
+                capacityChart.options.plugins.annotation.annotations.normalLevel.label.content = `🟢 Normal TMA: ${chartData.normalLevel.toFixed(1)} m`;
+                
+                capacityChart.options.plugins.annotation.annotations.highLevel.yMin = chartData.highLevel;
+                capacityChart.options.plugins.annotation.annotations.highLevel.yMax = chartData.highLevel;
+                capacityChart.options.plugins.annotation.annotations.highLevel.label.content = `🟣 High Level: ${chartData.highLevel.toFixed(1)} m`;
+                
+                // Update chart
+                capacityChart.update();
+            }
+        }
+
+        // Fungsi untuk ganti fasilitas
+        function changeFacility() {
+            const facility = facilitiesData[currentFacility];
+            
+            if (facility) {
+                // Update data sesuai fasilitas yang dipilih
+                updateRealtimeData();
+                
+                // Focus peta ke fasilitas
+                focusOnFacility(currentFacility);
+                
+                // Update facility info
+                updateFacilityInfo(facility);
+                
+                // Update capacity chart
+                updateChart(facility);
+                
+                // Update status indicator
+                updateStatusBar(facility);
+            }
+        }
+        
+        // Update status bar
+        function updateStatusBar(facility) {
+            const statusElement = document.getElementById('facilityStatus');
+            const statusTextElement = document.getElementById('facilityStatusText');
+            
+            // Determine status based on facility type and current water level
+            let statusClass = 'normal';
+            let statusText = facility.type.charAt(0).toUpperCase() + facility.type.slice(1) + ' Normal';
+            
+            // Simple status logic - can be enhanced with real thresholds
+            const currentLevel = parseFloat(document.getElementById('waterLevel').textContent.replace('+', '').replace(' m', ''));
+            
+            if (facility.type === 'waduk') {
+                if (currentLevel > facility.waterLevel + 5) {
+                    statusClass = 'bahaya';
+                    statusText = 'Waduk Bahaya';
+                } else if (currentLevel > facility.waterLevel + 3) {
+                    statusClass = 'waspada';
+                    statusText = 'Waduk Waspada';
+                } else if (currentLevel > facility.waterLevel + 1) {
+                    statusClass = 'siaga';
+                    statusText = 'Waduk Siaga';
+                }
+            }
+            
+            statusElement.className = `status-indicator ${statusClass}`;
+            statusTextElement.textContent = statusText;
+        }
+        
+        // Update informasi fasilitas
+        function updateFacilityInfo(facility) {            
+            // Update dashboard title
+            const dashboardTitle = document.getElementById('dashboardTitle');
+            if (dashboardTitle) {
+                dashboardTitle.textContent = `Dashboard ${facility.name}`;
+            }
+            
+            // Update header info
+            const facilityNameElement = document.getElementById('facilityName');
+            if (facilityNameElement) {
+                facilityNameElement.textContent = facility.name;
+            }
+            
+            const facilityDetailElement = document.getElementById('facilityDetail');
+            if (facilityDetailElement) {
+                facilityDetailElement.textContent = `Kapasitas: ${facility.capacity} | Elevasi: ${facility.elevation}`;
+            }
+            
+            // Update detail coordinates (only if elements exist)
+            const latText = Math.abs(facility.coords[0]).toFixed(4) + "°" + (facility.coords[0] < 0 ? "S" : "N");
+            const lonText = Math.abs(facility.coords[1]).toFixed(4) + "°" + (facility.coords[1] < 0 ? "W" : "E");
+            
+            const coordLatElement = document.getElementById('coordLat');
+            if (coordLatElement) {
+                coordLatElement.textContent = latText;
+            }
+            
+            const coordLonElement = document.getElementById('coordLon');
+            if (coordLonElement) {
+                coordLonElement.textContent = lonText;
+            }
+            
+            const elevationElement = document.getElementById('elevation');
+            if (elevationElement) {
+                elevationElement.textContent = facility.elevation;
+            }
+            
+            const maxCapacityElement = document.getElementById('maxCapacity');
+            if (maxCapacityElement) {
+                maxCapacityElement.textContent = facility.capacity;
+            }
+        }
+        
+        // Update current time
+        function updateTime() {
+            const now = new Date();
+            const timeString = now.toLocaleTimeString('id-ID', { 
+                hour: '2-digit', 
+                minute: '2-digit',
+                second: '2-digit'
+            });
+            document.getElementById('currentTime').textContent = timeString;
+        }
+
+        // Fungsi untuk update data realtime
+        function updateRealtimeData() {
+            try {
+                const facility = facilitiesData[currentFacility];
+                
+                if (!facility) {
+                    console.warn('No facility data found for:', currentFacility);
+                    return;
+                }
+            
+            // Simulasi data yang berubah berdasarkan tipe fasilitas
+            const baseWaterLevel = facility.waterLevel;
+            const baseSurfaceArea = facility.surfaceArea;
+            const baseVolume = facility.volume;
+            const baseInflowDebit = facility.inflowDebit;
+            const baseOutflowDebit = facility.outflowDebit;
+            
+            const waterLevel = (baseWaterLevel + (Math.random() - 0.5) * 2).toFixed(2);
+            const surfaceArea = (baseSurfaceArea + (Math.random() - 0.5) * baseSurfaceArea * 0.1).toFixed(0);
+            const volume = (baseVolume + (Math.random() - 0.5) * baseVolume * 0.1).toFixed(facility.type === 'embung' ? 2 : 1);
+            const inflowDebit = (baseInflowDebit + (Math.random() - 0.5) * baseInflowDebit * 0.2).toFixed(1);
+            const outflowDebit = (baseOutflowDebit + (Math.random() - 0.5) * baseOutflowDebit * 0.2).toFixed(1);
+            
+            const temperature = (27 + Math.random() * 3).toFixed(1);
+            const humidity = (70 + Math.random() * 15).toFixed(0);
+            const rainfall = Math.random() < 0.8 ? "0.0" : (Math.random() * 5).toFixed(1);
+            const windSpeed = (8 + Math.random() * 8).toFixed(0);
+            const ph = (6.8 + Math.random() * 0.8).toFixed(1);
+            const dissolvedOxygen = (6.0 + Math.random() * 1.5).toFixed(1);
+            const turbidity = (10 + Math.random() * 15).toFixed(0);
+            const conductivity = (220 + Math.random() * 60).toFixed(0);
+            
+            // Update UI dengan unit yang sesuai
+            const volumeUnit = facility.type === 'embung' ? 'Ribu m³' : 'Juta m³';
+            
+            // Update enhanced display elements with null checks
+            const waterLevelElement = document.getElementById('waterLevel');
+            if (waterLevelElement) waterLevelElement.textContent = `+${waterLevel} m`;
+            
+            const surfaceAreaElement = document.getElementById('surfaceArea');
+            if (surfaceAreaElement) surfaceAreaElement.textContent = `${surfaceArea} Ha`;
+            
+            const volumeElement = document.getElementById('volume');
+            if (volumeElement) volumeElement.textContent = `${volume} ${volumeUnit}`;
+            
+            const inflowDebitElement = document.getElementById('inflowDebit');
+            if (inflowDebitElement) inflowDebitElement.textContent = `${inflowDebit} m³/s`;
+            
+            const outflowDebitElement = document.getElementById('outflowDebit');
+            if (outflowDebitElement) outflowDebitElement.textContent = `${outflowDebit} m³/s`;
+            
+            // Update flow balance
+            const flowBalance = parseFloat(inflowDebit) - parseFloat(outflowDebit);
+            const flowBalanceElement = document.getElementById('flowBalance');
+            if (flowBalanceElement) flowBalanceElement.textContent = `${flowBalance >= 0 ? '+' : ''}${flowBalance.toFixed(1)} m³/s net`;
+            
+            const inflowSummaryElement = document.getElementById('inflowSummary');
+            if (inflowSummaryElement) inflowSummaryElement.textContent = `${inflowDebit} m³/s`;
+            
+            const outflowSummaryElement = document.getElementById('outflowSummary');
+            if (outflowSummaryElement) outflowSummaryElement.textContent = `${outflowDebit} m³/s`;
+            
+            const balanceValueElement = document.getElementById('balanceValue');
+            if (balanceValueElement) balanceValueElement.textContent = `${flowBalance >= 0 ? '+' : ''}${flowBalance.toFixed(1)} m³/s`;
+            
+            // Update balance indicator badge and card status
+            const balanceIndicator = document.getElementById('balanceIndicator');
+            const balanceStatusCard = document.getElementById('balanceStatusCard');
+            const balanceStatusElement = document.getElementById('balanceStatus');
+            
+            if (balanceIndicator && balanceStatusCard) {
+                if (flowBalance > 1) {
+                    // SURPLUS
+                    balanceIndicator.innerHTML = '<span>SURPLUS</span>';
+                    balanceIndicator.className = 'balance-badge';
+                    balanceStatusCard.classList.remove('deficit');
+                    if (balanceStatusElement) balanceStatusElement.textContent = 'Inflow > Outflow';
+                } else if (flowBalance < -1) {
+                    // DEFICIT
+                    balanceIndicator.innerHTML = '<span>DEFICIT</span>';
+                    balanceIndicator.className = 'balance-badge deficit';
+                    balanceStatusCard.classList.add('deficit');
+                    if (balanceStatusElement) balanceStatusElement.textContent = 'Inflow < Outflow';
+                } else {
+                    // BALANCED
+                    balanceIndicator.innerHTML = '<span>BALANCED</span>';
+                    balanceIndicator.className = 'balance-badge';
+                    balanceStatusCard.classList.remove('deficit');
+                    if (balanceStatusElement) balanceStatusElement.textContent = 'Inflow ≈ Outflow';
+                }
+            }
+            
+            // Update progress bars and gauges
+            const maxCapacity = parseFloat(facility.capacity.replace(/[^\d.]/g, ''));
+            const currentVolume = parseFloat(volume);
+            const capacityPercent = ((currentVolume / maxCapacity) * 100);
+            
+            const capacityPercentElement = document.getElementById('capacityPercent');
+            if (capacityPercentElement) capacityPercentElement.textContent = `${capacityPercent.toFixed(1)}%`;
+            
+            const volumeGaugeElement = document.getElementById('volumeGauge');
+            if (volumeGaugeElement) volumeGaugeElement.style.height = `${Math.min(capacityPercent, 100)}%`;
+            
+            // Update water level progress
+            const waterLevelPercent = ((parseFloat(waterLevel) - facility.lowLevel) / (facility.criticalLevel - facility.lowLevel)) * 100;
+            const waterLevelProgressElement = document.getElementById('waterLevelProgress');
+            if (waterLevelProgressElement) waterLevelProgressElement.style.width = `${Math.max(0, Math.min(100, waterLevelPercent))}%`;
+            
+            // Update trend indicators
+            updateTrendIndicators(waterLevel, surfaceArea, volume, inflowDebit, outflowDebit);
+            
+            // Update status indicators
+            updateEnhancedStatus(facility, waterLevel, inflowDebit, outflowDebit);
+            
+            // Update weather data with null checks
+            const tempElement = document.getElementById('temperature');
+            if (tempElement) tempElement.textContent = `${temperature}°C`;
+            
+            const humidityElement = document.getElementById('humidity');
+            if (humidityElement) humidityElement.textContent = `${humidity}%`;
+            
+            const rainfallElement = document.getElementById('rainfall');
+            if (rainfallElement) rainfallElement.textContent = `${rainfall} mm`;
+            
+            const windSpeedElement = document.getElementById('windSpeed');
+            if (windSpeedElement) windSpeedElement.textContent = `${windSpeed} km/h`;
+            
+            const phElement = document.getElementById('ph');
+            if (phElement) phElement.textContent = ph;
+            
+            const dissolvedOxygenElement = document.getElementById('dissolvedOxygen');
+            if (dissolvedOxygenElement) dissolvedOxygenElement.textContent = `${dissolvedOxygen} mg/L`;
+            
+            const turbidityElement = document.getElementById('turbidity');
+            if (turbidityElement) turbidityElement.textContent = `${turbidity} NTU`;
+            
+            const conductivityElement = document.getElementById('conductivity');
+            if (conductivityElement) conductivityElement.textContent = `${conductivity} µS/cm`;
+            
+            // Update status berdasarkan nilai
+            updateStatus('waterLevel', parseFloat(waterLevel), facility);
+            
+            // Update chart annotation dengan level air terkini
+            if (capacityChart && capacityChart.options && capacityChart.options.plugins && capacityChart.options.plugins.annotation) {
+                // Update annotation dengan nilai terkini
+                const currentValue = parseFloat(waterLevel);
+                const facilityType = facility.type || 'kolam';
+                let scaledValue = currentValue;
+                
+                if (facilityType === 'waduk') {
+                    scaledValue = currentValue; // dalam meter
+                } else if (facilityType === 'embung') {
+                    scaledValue = currentValue; // dalam meter
+                } else {
+                    scaledValue = currentValue; // dalam meter
+                }
+                
+                capacityChart.options.plugins.annotation.annotations.currentLevel.yMin = scaledValue;
+                capacityChart.options.plugins.annotation.annotations.currentLevel.yMax = scaledValue;
+                capacityChart.options.plugins.annotation.annotations.currentLevel.label.content = `Level Saat Ini: ${currentValue.toFixed(1)} m`;
+                
+                capacityChart.update('none'); // Update tanpa animasi untuk performa
+            }
+            
+            // Update waktu
+            const now = new Date();
+            const lastUpdateElement = document.getElementById('lastUpdate');
+            if (lastUpdateElement) {
+                lastUpdateElement.textContent = `Terakhir update: ${now.toLocaleDateString('id-ID')} ${now.toLocaleTimeString('id-ID')}`;
+            }
+            
+            // Auto-select recommendation based on status
+            getAutoRecommendation();
+            
+            } catch (error) {
+                console.error('Error in updateRealtimeData:', error);
+            }
+        }
+        
+        // Update status indicator
+        function updateStatus(elementId, value, facility) {
+            const element = document.getElementById(elementId);
+            if (!element) {
+                console.warn('Element not found:', elementId);
+                return;
+            }
+            
+            const parentElement = element.closest('.data-card');
+            if (!parentElement) {
+                console.warn('Parent .data-card not found for:', elementId);
+                return;
+            }
+            
+            const statusElement = parentElement.querySelector('.data-status');
+            if (!statusElement) {
+                console.warn('Status element not found for:', elementId);
+                return;
+            }
+            
+            const status = getFacilityStatus(value, facility);
+            const statusText = getStatusText(status);
+            
+            let statusClass;
+            switch (status) {
+                case 'critical':
+                    statusClass = 'bahaya';
+                    break;
+                case 'high':
+                    statusClass = 'waspada';
+                    break;
+                case 'low':
+                    statusClass = 'siaga';
+                    break;
+                default:
+                    statusClass = 'normal';
+            }
+            
+            // Update card border color
+            parentElement.className = `data-card ${statusClass}`;
+            
+            const indicator = statusElement.querySelector('.status-indicator');
+            if (indicator) {
+                indicator.className = `status-indicator ${statusClass}`;
+                statusElement.innerHTML = `<span class="status-indicator ${statusClass}"></span>${statusText}`;
+            }
+        }
+        
+        // Update facilities list with real-time data
+        function updateFacilitiesList() {
+            generateFacilitiesList();
+        }
+        
+        // Update trend indicators based on data changes
+        function updateTrendIndicators(waterLevel, surfaceArea, volume, inflowDebit, outflowDebit) {
+            const facility = facilitiesData[currentFacility];
+            if (!facility) return;
+            
+            // Water level trend
+            const waterLevelTrend = document.getElementById('waterLevelTrend');
+            if (parseFloat(waterLevel) > facility.waterLevel) {
+                waterLevelTrend.innerHTML = '<i class="fas fa-arrow-up"></i>';
+                waterLevelTrend.className = 'trend-indicator up';
+            } else if (parseFloat(waterLevel) < facility.waterLevel) {
+                waterLevelTrend.innerHTML = '<i class="fas fa-arrow-down"></i>';
+                waterLevelTrend.className = 'trend-indicator down';
+            } else {
+                waterLevelTrend.innerHTML = '<i class="fas fa-minus"></i>';
+                waterLevelTrend.className = 'trend-indicator';
+            }
+            
+            // Surface area trend
+            const surfaceAreaTrend = document.getElementById('surfaceAreaTrend');
+            if (parseFloat(surfaceArea) > facility.surfaceArea) {
+                surfaceAreaTrend.innerHTML = '<i class="fas fa-arrow-up"></i>';
+                surfaceAreaTrend.className = 'trend-indicator up';
+            } else if (parseFloat(surfaceArea) < facility.surfaceArea) {
+                surfaceAreaTrend.innerHTML = '<i class="fas fa-arrow-down"></i>';
+                surfaceAreaTrend.className = 'trend-indicator down';
+            } else {
+                surfaceAreaTrend.innerHTML = '<i class="fas fa-minus"></i>';
+                surfaceAreaTrend.className = 'trend-indicator';
+            }
+            
+            // Volume trend
+            const volumeTrend = document.getElementById('volumeTrend');
+            if (parseFloat(volume) > facility.volume) {
+                volumeTrend.innerHTML = '<i class="fas fa-arrow-up"></i>';
+                volumeTrend.className = 'trend-indicator up';
+            } else if (parseFloat(volume) < facility.volume) {
+                volumeTrend.innerHTML = '<i class="fas fa-arrow-down"></i>';
+                volumeTrend.className = 'trend-indicator down';
+            } else {
+                volumeTrend.innerHTML = '<i class="fas fa-minus"></i>';
+                volumeTrend.className = 'trend-indicator';
+            }
+        }
+        
+        // Update enhanced status displays
+        function updateEnhancedStatus(facility, waterLevel, inflowDebit, outflowDebit) {
+            // Update water level status
+            const waterLevelStatus = document.getElementById('waterLevelStatus');
+            const status = getFacilityStatus(parseFloat(waterLevel), facility);
+            
+            switch (status) {
+                case 'critical':
+                    waterLevelStatus.textContent = 'KRITIS';
+                    waterLevelStatus.style.color = '#dc2626';
+                    break;
+                case 'high':
+                    waterLevelStatus.textContent = 'TINGGI';
+                    waterLevelStatus.style.color = '#f59e0b';
+                    break;
+                case 'low':
+                    waterLevelStatus.textContent = 'RENDAH';
+                    waterLevelStatus.style.color = '#eab308';
+                    break;
+                default:
+                    waterLevelStatus.textContent = 'NORMAL';
+                    waterLevelStatus.style.color = '#16a34a';
+            }
+            
+            // Update surface area percentage
+            const maxSurfaceArea = facility.surfaceArea * 1.2; // Assume max is 20% above normal
+            const currentSurfaceArea = parseFloat(document.getElementById('surfaceArea').textContent.replace(' Ha', ''));
+            const surfaceAreaPercent = Math.min(100, (currentSurfaceArea / maxSurfaceArea) * 100);
+            document.getElementById('surfaceAreaPercent').textContent = `${surfaceAreaPercent.toFixed(0)}% dari maksimal`;
+            
+            // Update flow status
+            const inflowStatus = document.getElementById('inflowStatus');
+            const baseInflow = facility.inflowDebit;
+            const currentInflow = parseFloat(inflowDebit);
+            
+            if (currentInflow > baseInflow * 1.2) {
+                inflowStatus.textContent = 'High Flow';
+                inflowStatus.style.color = '#dc2626';
+            } else if (currentInflow < baseInflow * 0.8) {
+                inflowStatus.textContent = 'Low Flow';
+                inflowStatus.style.color = '#f59e0b';
+            } else {
+                inflowStatus.textContent = 'Normal Range';
+                inflowStatus.style.color = '#16a34a';
+            }
+        }
+        
+        // Generate climate stations list
+        function generateClimateStationsList() {
+            const container = document.getElementById('climateStationsList');
+            let html = '';
+            
+            Object.keys(climateStations).forEach(stationId => {
+                const station = climateStations[stationId];
+                // Add some variation to simulate real-time data
+                const temp = (station.temperature + (Math.random() - 0.5) * 2).toFixed(1);
+                const humidity = Math.max(0, Math.min(100, (station.humidity + (Math.random() - 0.5) * 10))).toFixed(0);
+                const rainfall = (station.rainfall + Math.random() * 0.5).toFixed(1);
+                const windSpeed = (station.windSpeed + (Math.random() - 0.5) * 5).toFixed(0);
+                const pressure = (station.pressure + (Math.random() - 0.5) * 2).toFixed(1);
+                const radiation = (station.solarRadiation + (Math.random() - 0.5) * 100).toFixed(0);
+                const evaporation = (station.evaporation + (Math.random() - 0.5) * 1).toFixed(1);
+                const sunshineDuration = (station.sunshineDuration + (Math.random() - 0.5) * 2).toFixed(1);
+                
+                html += `
+                    <div class="station-card climate-card">
+                        <div class="station-header">
+                            <div class="station-name">
+                                <span class="station-icon">🌤️</span>
+                                <span>${station.name}</span>
+                            </div>
+                            <div class="station-status">Aktif</div>
+                        </div>
+                        <div class="station-data-grid climate-grid">
+                            <div class="station-data-item param-temp" data-info="Suhu udara ambient">
+                                <div class="station-data-value">
+                                    <span class="station-data-icon">🌡️</span>${temp}°C
+                                </div>
+                                <div class="station-data-label">Suhu Udara</div>
+                            </div>
+                            <div class="station-data-item param-humidity" data-info="Kelembaban relatif udara">
+                                <div class="station-data-value">
+                                    <span class="station-data-icon">💧</span>${humidity}%
+                                </div>
+                                <div class="station-data-label">Kelembaban</div>
+                            </div>
+                            <div class="station-data-item param-rain" data-info="Akumulasi curah hujan">
+                                <div class="station-data-value">
+                                    <span class="station-data-icon">🌧️</span>${rainfall} mm
+                                </div>
+                                <div class="station-data-label">Curah Hujan</div>
+                            </div>
+                            <div class="station-data-item param-wind" data-info="Kecepatan angin rata-rata">
+                                <div class="station-data-value">
+                                    <span class="station-data-icon">💨</span>${windSpeed} km/h
+                                </div>
+                                <div class="station-data-label">Kec. Angin</div>
+                            </div>
+                            <div class="station-data-item param-pressure" data-info="Tekanan udara atmosfer">
+                                <div class="station-data-value">
+                                    <span class="station-data-icon">⏲️</span>${pressure}
+                                </div>
+                                <div class="station-data-label">Tekanan (hPa)</div>
+                            </div>
+                            <div class="station-data-item param-radiation" data-info="Radiasi matahari global">
+                                <div class="station-data-value">
+                                    <span class="station-data-icon">☀️</span>${radiation}
+                                </div>
+                                <div class="station-data-label">Radiasi (W/m²)</div>
+                            </div>
+                            <div class="station-data-item param-evap" data-info="Tingkat evaporasi harian">
+                                <div class="station-data-value">
+                                    <span class="station-data-icon">🌊</span>${evaporation} mm
+                                </div>
+                                <div class="station-data-label">Evaporasi</div>
+                            </div>
+                            <div class="station-data-item param-sun" data-info="Durasi sinar matahari efektif">
+                                <div class="station-data-value">
+                                    <span class="station-data-icon">⏰</span>${sunshineDuration} jam
+                                </div>
+                                <div class="station-data-label">Lama Sinar</div>
+                            </div>
+                        </div>
+                        <div class="station-summary">
+                            <div class="summary-item">
+                                <i class="fas fa-clock" style="color: #0891b2;"></i>
+                                <span>Update: ${new Date().toLocaleTimeString('id-ID', {hour: '2-digit', minute: '2-digit'})}</span>
+                            </div>
+                            <div class="summary-item">
+                                <i class="fas fa-map-marker-alt" style="color: #f59e0b;"></i>
+                                <span>DAS Sanggai</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            container.innerHTML = html;
+        }
+        
+        // Generate water quality stations list
+        function generateWaterQualityStationsList() {
+            const container = document.getElementById('waterQualityStationsList');
+            let html = '';
+            
+            Object.keys(waterQualityStations).forEach(stationId => {
+                const station = waterQualityStations[stationId];
+                // Add some variation to simulate real-time data
+                const ph = (station.ph + (Math.random() - 0.5) * 0.5).toFixed(1);
+                const dissolvedOxygen = (station.dissolvedOxygen + (Math.random() - 0.5) * 1).toFixed(1);
+                const turbidity = Math.max(0, (station.turbidity + (Math.random() - 0.5) * 8)).toFixed(0);
+                const conductivity = (station.conductivity + (Math.random() - 0.5) * 30).toFixed(0);
+                const temperature = (station.temperature + (Math.random() - 0.5) * 2).toFixed(1);
+                const tds = (station.tds + (Math.random() - 0.5) * 20).toFixed(0);
+                
+                // Determine quality status based on parameters
+                let qualityStatus = 'Baik';
+                let qualityClass = '';
+                if (ph < 6.5 || ph > 8.5 || dissolvedOxygen < 5 || turbidity > 25) {
+                    qualityStatus = 'Waspada';
+                    qualityClass = 'status-warning';
+                }
+                if (ph < 6.0 || ph > 9.0 || dissolvedOxygen < 4 || turbidity > 40) {
+                    qualityStatus = 'Buruk';
+                    qualityClass = 'status-danger';
+                }
+                
+                // Determine individual parameter status
+                const phClass = (ph < 6.0 || ph > 9.0) ? 'param-danger' : (ph < 6.5 || ph > 8.5) ? 'param-warning' : '';
+                const doClass = dissolvedOxygen < 4 ? 'param-danger' : dissolvedOxygen < 5 ? 'param-warning' : '';
+                const turbClass = turbidity > 40 ? 'param-danger' : turbidity > 25 ? 'param-warning' : '';
+                
+                html += `
+                    <div class="station-card water-quality-card ${qualityClass}">
+                        <div class="station-header">
+                            <div class="station-name">
+                                <span class="station-icon">🔬</span>
+                                <span>${station.name}</span>
+                            </div>
+                            <div class="station-status">Aktif</div>
+                        </div>
+                        <div class="station-data-grid water-quality-grid">
+                            <div class="station-data-item param-ph ${phClass}" data-info="Tingkat keasaman air (Normal: 6.5-8.5)">
+                                <div class="station-data-value">
+                                    <span class="station-data-icon">⚗️</span>${ph}
+                                </div>
+                                <div class="station-data-label">pH Air</div>
+                            </div>
+                            <div class="station-data-item param-do ${doClass}" data-info="Oksigen terlarut (Min: 5 mg/L)">
+                                <div class="station-data-value">
+                                    <span class="station-data-icon">🫧</span>${dissolvedOxygen}
+                                </div>
+                                <div class="station-data-label">DO (mg/L)</div>
+                            </div>
+                            <div class="station-data-item param-turb ${turbClass}" data-info="Tingkat kekeruhan air (Max: 25 NTU)">
+                                <div class="station-data-value">
+                                    <span class="station-data-icon">🌫️</span>${turbidity}
+                                </div>
+                                <div class="station-data-label">Turbiditas (NTU)</div>
+                            </div>
+                            <div class="station-data-item param-cond" data-info="Kemampuan air menghantarkan listrik">
+                                <div class="station-data-value">
+                                    <span class="station-data-icon">⚡</span>${conductivity}
+                                </div>
+                                <div class="station-data-label">Konduktivitas (µS/cm)</div>
+                            </div>
+                            <div class="station-data-item param-watertemp" data-info="Suhu air permukaan">
+                                <div class="station-data-value">
+                                    <span class="station-data-icon">🌡️</span>${temperature}°C
+                                </div>
+                                <div class="station-data-label">Suhu Air</div>
+                            </div>
+                            <div class="station-data-item param-tds" data-info="Total padatan terlarut">
+                                <div class="station-data-value">
+                                    <span class="station-data-icon">🧪</span>${tds}
+                                </div>
+                                <div class="station-data-label">TDS (ppm)</div>
+                            </div>
+                        </div>
+                        <div class="station-summary">
+                            <div class="summary-item">
+                                <i class="fas fa-clock" style="color: #0891b2;"></i>
+                                <span>Update: ${new Date().toLocaleTimeString('id-ID', {hour: '2-digit', minute: '2-digit'})}</span>
+                            </div>
+                            <div class="summary-item quality-badge quality-${qualityStatus.toLowerCase()}">
+                                <i class="fas fa-check-circle"></i>
+                                <span>Kualitas: ${qualityStatus}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            container.innerHTML = html;
+        }
+        
+        // Auto recommendation based on facility status
+        function getAutoRecommendation() {
+            const facility = facilitiesData[currentFacility];
+            if (!facility) return;
+            
+            const currentLevel = parseFloat(document.getElementById('waterLevel').textContent.replace('+', '').replace(' m', ''));
+            const currentInflow = parseFloat(document.getElementById('inflowDebit').textContent.replace(' m³/s', ''));
+            const currentOutflow = parseFloat(document.getElementById('outflowDebit').textContent.replace(' m³/s', ''));
+            const status = getFacilityStatus(currentLevel, facility);
+            
+            let recommendation = 'hold';
+            let infoText = '';
+            let balanceStatus = '';
+            
+            // Calculate flow balance
+            const flowBalance = currentInflow - currentOutflow;
+            
+            // Determine balance status (same logic as facility list)
+            if (status === 'high' || status === 'critical') {
+                balanceStatus = 'SURPLUS';
+            } else if (status === 'low') {
+                balanceStatus = 'DEFICIT';
+            } else if (flowBalance > 1.0) {
+                balanceStatus = 'SURPLUS';
+            } else if (flowBalance < -1.0) {
+                balanceStatus = 'DEFICIT';
+            } else {
+                balanceStatus = 'NORMAL';
+            }
+            
+            // Simple recommendation logic based on balance status
+            if (balanceStatus === 'DEFICIT') {
+                // DEFICIT → TAMBAH AIR
+                recommendation = 'add';
+                if (status === 'low') {
+                    infoText = `� Status: <strong>DEFICIT</strong> | Level rendah (${currentLevel.toFixed(1)} m) dengan defisit ${Math.abs(flowBalance).toFixed(1)} m³/s. <strong>Aksi: Tambah air</strong> dengan mengurangi pelepasan atau menambah sumber air.`;
+                } else {
+                    infoText = `� Status: <strong>DEFICIT</strong> | Outflow (${currentOutflow} m³/s) > Inflow (${currentInflow} m³/s), defisit ${Math.abs(flowBalance).toFixed(1)} m³/s. <strong>Aksi: Tambah air</strong> dengan mengurangi pelepasan.`;
+                }
+            } else if (balanceStatus === 'SURPLUS') {
+                // SURPLUS → RELEASE AIR
+                recommendation = 'release';
+                if (status === 'critical' || status === 'high') {
+                    infoText = `⚠️ Status: <strong>SURPLUS</strong> | Level ${status === 'critical' ? 'kritis' : 'tinggi'} (${currentLevel.toFixed(1)} m) dengan surplus ${flowBalance.toFixed(1)} m³/s. <strong>Aksi: Release air</strong> segera untuk mencegah overflow!`;
+                } else {
+                    infoText = `� Status: <strong>SURPLUS</strong> | Inflow (${currentInflow} m³/s) > Outflow (${currentOutflow} m³/s), surplus ${flowBalance.toFixed(1)} m³/s. <strong>Aksi: Release air</strong> untuk menjaga stabilitas.`;
+                }
+            } else {
+                // NORMAL → TAMPUNG AIR (hold)
+                recommendation = 'hold';
+                infoText = `⚪ Status: <strong>NORMAL</strong> | Level normal (${currentLevel.toFixed(1)} m) dengan balance ${flowBalance.toFixed(1)} m³/s (In: ${currentInflow}, Out: ${currentOutflow}). <strong>Aksi: Tampung air</strong> dan pertahankan monitoring.`;
+            }
+            
+            console.log('Balance Status:', balanceStatus, '| Recommendation:', recommendation);
+            
+            // Set radio button
+            const radioElement = document.getElementById(getActionElementId(recommendation));
+            if (radioElement) {
+                radioElement.checked = true;
+                
+                // Add visual feedback with animation
+                const labelElement = radioElement.nextElementSibling;
+                if (labelElement) {
+                    labelElement.style.animation = 'pulse 0.5s ease-in-out';
+                    setTimeout(() => {
+                        labelElement.style.animation = '';
+                    }, 500);
+                }
+            }
+            
+            // Update info text with robot icon
+            const infoElement = document.getElementById('recommendationInfo');
+            if (infoElement) {
+                infoElement.innerHTML = `
+                    <i class="fas fa-robot" style="color: #0891b2;"></i>
+                    <span><strong>Rekomendasi Otomatis:</strong> ${infoText}</span>
+                `;
+            }
+            
+            // Enable send button
+            const sendBtn = document.getElementById('sendRecommendBtn');
+            if (sendBtn) {
+                sendBtn.disabled = false;
+                sendBtn.style.animation = 'pulse 0.5s ease-in-out';
+                setTimeout(() => {
+                    sendBtn.style.animation = '';
+                }, 500);
+            }
+            
+            // Add animation to container
+            const container = document.querySelector('.recommendation-container');
+            if (container) {
+                container.style.transition = 'all 0.3s ease';
+                container.style.transform = 'scale(1.01)';
+                setTimeout(() => {
+                    container.style.transform = 'scale(1)';
+                }, 300);
+            }
+        }
+        
+        // Get element ID for action
+        function getActionElementId(action) {
+            switch (action) {
+                case 'release': return 'releaseAir';
+                case 'add': return 'tambahAir';
+                case 'hold': return 'tampungAir';
+                default: return 'tampungAir';
+            }
+        }
+        
+        // Send recommendation
+        function sendRecommendation() {
+            const selectedOption = document.querySelector('input[name="recommendation"]:checked');
+            if (!selectedOption) {
+                alert('Pilih rekomendasi terlebih dahulu!');
+                return;
+            }
+            
+            const facility = facilitiesData[currentFacility];
+            const action = selectedOption.value;
+            const actionText = {
+                'release': 'Melepas Air',
+                'add': 'Menambah Air', 
+                'hold': 'Menampung Air'
+            };
+            
+            // Simulate sending
+            const btn = document.getElementById('sendRecommendBtn');
+            const originalText = btn.innerHTML;
+            
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Mengirim...';
+            btn.disabled = true;
+            
+            setTimeout(() => {
+                btn.innerHTML = '<i class="fas fa-check"></i> Terkirim!';
+                
+                // Show success message
+                document.getElementById('recommendationInfo').innerHTML = `
+                    <i class="fas fa-check-circle" style="color: #22c55e;"></i>
+                    <span>Rekomendasi "${actionText[action]}" untuk ${facility.name} telah dikirim ke operator!</span>
+                `;
+                
+                setTimeout(() => {
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                    
+                    // Reset info
+                    document.getElementById('recommendationInfo').innerHTML = `
+                        <i class="fas fa-info-circle"></i>
+                        <span>Pilih rekomendasi berdasarkan kondisi fasilitas</span>
+                    `;
+                    
+                    // Clear selection
+                    document.querySelector('input[name="recommendation"]:checked').checked = false;
+                }, 3000);
+            }, 2000);
+        }
+        
+        // Enable send button when option selected
+        document.addEventListener('change', function(e) {
+            if (e.target.name === 'recommendation') {
+                document.getElementById('sendRecommendBtn').disabled = false;
+                
+                const actionText = {
+                    'release': 'Mengurangi volume air untuk mencegah overflow',
+                    'add': 'Menambah volume air untuk optimalisasi kapasitas',
+                    'hold': 'Mempertahankan kondisi volume air saat ini'
+                };
+                
+                document.getElementById('recommendationInfo').innerHTML = `
+                    <i class="fas fa-info-circle"></i>
+                    <span>${actionText[e.target.value]}</span>
+                `;
+            }
+        });
+
+        // Inisialisasi saat halaman dimuat
+        document.addEventListener('DOMContentLoaded', function() {
+            initMap();
+            initChart();
+            generateFacilitiesList();
+            generateClimateStationsList();
+            generateWaterQualityStationsList();
+            
+            // Initialize facility info for default facility
+            const defaultFacility = facilitiesData[currentFacility];
+            if (defaultFacility) {
+                console.log('Initializing with default facility:', defaultFacility.name);
+                
+                // Set initial titles
+                const facilityNameElement = document.getElementById('facilityName');
+                if (facilityNameElement) {
+                    facilityNameElement.textContent = defaultFacility.name;
+                    console.log('Set initial facility name to:', defaultFacility.name);
+                }
+                
+                const dashboardTitle = document.getElementById('dashboardTitle');
+                if (dashboardTitle) {
+                    dashboardTitle.textContent = `Dashboard ${defaultFacility.name}`;
+                    console.log('Set initial dashboard title to:', `Dashboard ${defaultFacility.name}`);
+                }
+                
+                const facilityDetailElement = document.getElementById('facilityDetail');
+                if (facilityDetailElement) {
+                    facilityDetailElement.textContent = `Kapasitas: ${defaultFacility.capacity} | Elevasi: ${defaultFacility.elevation}`;
+                }
+                
+                updateFacilityInfo(defaultFacility);
+            }
+            
+            try {
+                updateRealtimeData();
+            } catch (error) {
+                console.error('Error in initial updateRealtimeData:', error);
+            }
+            
+            updateTime();
+            
+            // Update data setiap 30 detik
+            setInterval(() => {
+                try {
+                    updateRealtimeData();
+                    updateFacilitiesList();
+                    generateClimateStationsList();
+                    generateWaterQualityStationsList();
+                } catch (error) {
+                    console.error('Error in scheduled updateRealtimeData:', error);
+                }
+            }, 30000);
+            
+            // Update time setiap detik
+            setInterval(updateTime, 1000);
+
+            // Navigation Menu Control - Initialize after DOM is fully loaded
+            setTimeout(initNavigationMenu, 100);
+        });
+
+        // Navigation Menu Function
+        function initNavigationMenu() {
+            console.log('Initializing navigation menu...');
+            const navToggle = document.getElementById('navToggle');
+            const navDropdown = document.getElementById('navDropdown');
+            const navArrow = document.getElementById('navArrow');
+
+            console.log('Elements found:', {
+                navToggle: !!navToggle,
+                navDropdown: !!navDropdown,
+                navArrow: !!navArrow
+            });
+
+            if (!navToggle || !navDropdown || !navArrow) {
+                console.error('Navigation elements not found', {
+                    navToggle: navToggle,
+                    navDropdown: navDropdown,
+                    navArrow: navArrow
+                });
+                return;
+            }
+
+            navToggle.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                console.log('NavToggle clicked! Current classes:', navDropdown.className);
+                
+                const isActive = navDropdown.classList.contains('active');
+                
+                if (isActive) {
+                    // Hide dropdown
+                    navDropdown.classList.remove('active');
+                    navDropdown.classList.remove('show');
+                    navDropdown.style.opacity = '';
+                    navDropdown.style.visibility = '';
+                    navDropdown.style.transform = '';
+                    navDropdown.style.display = '';
+                    navArrow.textContent = '▼';
+                    console.log('Hiding dropdown');
+                } else {
+                    // Show dropdown
+                    navDropdown.classList.add('active');
+                    navDropdown.classList.add('show');
+                    navDropdown.style.display = 'block';
+                    navDropdown.style.opacity = '1';
+                    navDropdown.style.visibility = 'visible';
+                    navDropdown.style.transform = 'translateY(0)';
+                    navArrow.textContent = '▲';
+                    console.log('Showing dropdown');
+                }
+                
+                console.log('After toggle - classes:', navDropdown.className);
+            });
+
+            // Close dropdown when clicking outside
+            document.addEventListener('click', function(e) {
+                if (!navToggle.contains(e.target) && !navDropdown.contains(e.target)) {
+                    navDropdown.classList.remove('active');
+                    navArrow.textContent = '▼';
+                }
+            });
+
+            // Alternative method - double click to force show
+            navToggle.addEventListener('dblclick', function(e) {
+                e.preventDefault();
+                console.log('Double click - force showing dropdown');
+                navDropdown.style.opacity = '1';
+                navDropdown.style.visibility = 'visible';
+                navDropdown.style.transform = 'translateY(0)';
+                navArrow.textContent = '▲';
+            });
+
+            console.log('Navigation menu initialized successfully');
+        }
+
+        // Backup navigation initialization
+        window.addEventListener('load', function() {
+            console.log('Window loaded, attempting backup navigation init...');
+            setTimeout(function() {
+                const navToggle = document.getElementById('navToggle');
+                const navDropdown = document.getElementById('navDropdown');
+                const navArrow = document.getElementById('navArrow');
+
+                if (navToggle && navDropdown && navArrow && !navToggle.hasEventListener) {
+                    console.log('Adding backup event listeners...');
+                    navToggle.hasEventListener = true;
+                    
+                    navToggle.onclick = function(e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        console.log('Navigation button clicked!');
+                        navDropdown.classList.toggle('active');
+                        navArrow.textContent = navDropdown.classList.contains('active') ? '▲' : '▼';
+                    };
+
+                    document.onclick = function(e) {
+                        if (!navToggle.contains(e.target) && !navDropdown.contains(e.target)) {
+                            navDropdown.classList.remove('active');
+                            navArrow.textContent = '▼';
+                        }
+                    };
+                }
+            }, 500);
+        });
+    </script>
+</body>
+</html>
